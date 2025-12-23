@@ -29,3 +29,45 @@ Hiệu năng                  |  Cao, ổn định                         |   G
 Bài toán phù hợp           | Dữ liệu nhiều liên kết                |   Dữ liệu chuẩn hóa
 ___________________________|_______________________________________|_____________________
 
+4. Công cụ
+4.1 Neo4j
+
++Là 1 cơ sở dữ liệu đồ thị mã nguồn mở
+
++ viết bằng Java
+
++Là 1 triển khai cơ sở dữ liệu đồ thị hoàn thiện
+
++Là cơ sở dữ liệu đồ họa nổi tiếng nhất hiện tại
+
+4.2 Ngôn ngữ truy vấn Graph Database
+
++ Cypher – ngôn ngữ truy vấn phổ biến
+
++ Được sử dụng hệ quản trị Neo4j.
+
++ Biểu diễn rõ ràng node và relationship
+
++ Dễ học, dễ sử dụng
+
++ Phù hợp cho mục đích minh họa và nghiên cứu
+
+
+- Các thao tác cơ bản
+
+CREATE: Tạo node và relationship
+
+MATCH: Truy vấn mẫu đồ thị
+
+WHERE: Lọc điều kiện
+
+RETURN: Trả về kết quả
+
+DELETE: Xóa dữ liệu
+
+5. Minh họa bài toán cụ thể
+- Quản lý thư viện
+- Mạng xã hội
+- Quản lý sinh viên – môn học
+- Phát hiện gian lận
+
