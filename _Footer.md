@@ -24,6 +24,7 @@ Quan hệ                    |  Lưu trữ trục tiếp bằng Relationship  | 
 Truy vấn quan hệ phức tạp  |  Duyệt trực tiếp                      |   JOIN nhiều bảng   
 Hiệu năng                  |  Cao, ổn định                         |   Giảm mạnh
 Bài toán phù hợp           | Dữ liệu nhiều liên kết                |   Dữ liệu chuẩn hóa
+___________________________|_______________________________________|_____________________
 
 4. Công cụ
 4.1 Neo4j
