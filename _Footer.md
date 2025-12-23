@@ -19,10 +19,15 @@
 3.So sánh Graph Database với CSDL quan hệ
 _________________________________________________________________________________________
 Tiêu chí                   |   Graph Database                      |   CSDL quan hệ   
-Mô hình dữ liệu            |  Đồ thị                               |   Bảng              
-Quan hệ                    |  Lưu trữ trục tiếp bằng Relationship  |   Khóa ngoại       
+                           |                                       |
+Mô hình dữ liệu            |  Đồ thị                               |   Bảng           
+                           |                                       |
+Quan hệ                    |  Lưu trữ trục tiếp bằng Relationship  |   Khóa ngoại      
+                           |                                       |
 Truy vấn quan hệ phức tạp  |  Duyệt trực tiếp                      |   JOIN nhiều bảng   
+
 Hiệu năng                  |  Cao, ổn định                         |   Giảm mạnh
+
 Bài toán phù hợp           | Dữ liệu nhiều liên kết                |   Dữ liệu chuẩn hóa
 ___________________________|_______________________________________|_____________________
 
