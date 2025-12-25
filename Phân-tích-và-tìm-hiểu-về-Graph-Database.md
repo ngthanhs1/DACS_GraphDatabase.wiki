@@ -54,21 +54,18 @@ Không cần thực hiện các phép JOIN phức tạp.
 -** Mô hình dữ liệu linh hoạt**   
 Dễ dàng mở rộng và thay đổi cấu trúc dữ liệu.
 - **Tập trung vào mối quan hệ**   
-Phù hợp với các bài toán liên kết dữ liệu dày đặc.<
-### <html>
-<body>
-<!--StartFragment--><h3 data-start="3344" data-end="3402">2.3. So sánh Graph Database và Cơ sở dữ liệu quan hệ</h3>
-<div class="TyagGW_tableContainer"><div tabindex="-1" class="group TyagGW_tableWrapper flex w-fit flex-col-reverse">
-Tiêu chí | CSDL quan hệ | Graph Database
+Phù hợp với các bài toán liên kết dữ liệu dày đặc.
+### 2.3 So sánh Graph Database và Cơ sở dữ liệu quan hệ
+Tiêu chí | CSDL quan hệ (Relational Database) | Graph Database
 -- | -- | --
-Mô hình dữ liệu | Bảng | Đồ thị
-Biểu diễn quan hệ | Khóa ngoại | Cạnh
-Truy vấn quan hệ phức tạp | Kém hiệu quả | Hiệu quả
-Khả năng mở rộng | Khó | Dễ
-
-</div></div><!--EndFragment-->
-</body>
-</html>
+Mô hình dữ liệu | Bảng (Table) | Đồ thị (Graph)
+Đơn vị dữ liệu | Hàng (Row), Cột (Column) | Đỉnh (Node), Cạnh (Edge)
+Biểu diễn quan hệ | Khóa ngoại (Foreign Key) | Cạnh (Relationship)
+Truy vấn quan hệ phức tạp | Cần nhiều phép JOIN, hiệu năng giảm | Duyệt trực tiếp qua các cạnh, hiệu quả cao
+Hiệu năng khi dữ liệu liên kết nhiều | Giảm mạnh khi số bảng và JOIN tăng | Ổn định, không phụ thuộc độ sâu quan hệ
+Khả năng mở rộng mô hình | Khó, cần thay đổi cấu trúc bảng | Dễ, chỉ cần thêm node/edge
+Tính linh hoạt | Thấp, phụ thuộc schema cứng | Cao, mô hình linh hoạt
+Bài toán phù hợp | Dữ liệu có cấu trúc chặt chẽ, ít quan hệ | Dữ liệu nhiều mối quan hệ phức tạp
 
 ## 3. Mô hình dữ liệu đồ thị (Graph Data Model)
 ### 3.1. Mô hình Node – Edge   
