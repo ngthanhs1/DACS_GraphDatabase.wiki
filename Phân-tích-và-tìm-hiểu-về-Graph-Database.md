@@ -213,5 +213,6 @@ Edge = (from, to, relation)
 - Mạng xã hội
 - Quản lý sinh viên – môn học
 - Hệ thống gợi ý
-- Phát hiện gian lận(mong muốn làm)
+- Phát hiện gian lận(sẽ làm)
 
+# Làm bài toán Phát hiện gian lận
