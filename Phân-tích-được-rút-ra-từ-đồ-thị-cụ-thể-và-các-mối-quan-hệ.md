@@ -1,150 +1,124 @@
-# Phân tích cấu trúc đồ thị và phát hiện hành vi gian lận (Phishing Detection)
+# Phân tích cấu trúc đồ thị và đánh giá hành vi đáng nghi (Phishing Analysis)
 
 ## 1. Tổng quan cấu trúc đồ thị
 
-Dựa trên kết quả trực quan hóa trên Neo4j Browser và API `/api/graph/full`, đồ thị hiện tại bao gồm các thực thể và mối quan hệ như sau:
+Dựa trên kết quả trực quan hóa trong Neo4j Browser và dữ liệu trả về từ API `/api/graph/full`, đồ thị hiện tại của hệ thống bao gồm ba loại thực thể chính: **Email**, **URL** và **IPAddress**, cùng với các mối quan hệ biểu diễn hành vi liên kết giữa chúng.
 
-### 1.1. Các node trong đồ thị
+---
+
+## 1.1. Các node trong đồ thị
+
+Các node xuất hiện trong đồ thị demo bao gồm:
 
 - **Email**: `scam@test.com`
 - **URL**: `http://fake-bank.com`
 - **IPAddress**: `192.168.1.10`
 
-### 1.2. Các mối quan hệ
+Các node được định danh duy nhất và phản ánh đúng dữ liệu mà hệ thống đang xử lý trong môi trường demo.
+
+---
+
+## 1.2. Các mối quan hệ trong đồ thị
 
 | Quan hệ | Ý nghĩa |
 |-------|--------|
 | `(:Email)-[:CONTAINS_LINK]->(:URL)` | Email chứa liên kết |
-| `(:Email)-[:SENT_FROM]->(:IPAddress)` | Email được gửi từ IP |
-| `(:URL)-[:HOSTED_BY]->(:IPAddress)` | URL được host trên IP |
+| `(:Email)-[:SENT_FROM]->(:IPAddress)` | Email được gửi từ địa chỉ IP |
+| `(:URL)-[:HOSTED_BY]->(:IPAddress)` | URL được host trên địa chỉ IP |
 
- Cấu trúc này thể hiện một mô hình điển hình của hành vi lừa đảo (phishing).
-
----
-
-## 2. Phân tích hành vi từ từng mối quan hệ
-
-### 2.1. Email chứa liên kết nghi vấn
-
-**Quan hệ:**
-Email (scam@test.com
-)
-└─ CONTAINS_LINK → URL (fake-bank.com)
-
- Phân tích:
-
-- Email có chứa liên kết dẫn ra bên ngoài.
-- URL có tên miền giả mạo ngân hàng.
-- Đây là đặc trưng phổ biến của các chiến dịch email phishing.
-
- **Nguy cơ:** Người dùng có thể bị dẫn dụ truy cập vào website giả mạo để đánh cắp thông tin.
+Ba mối quan hệ này tạo thành cấu trúc **tam giác Email – URL – IPAddress**, là mô hình cơ bản để mô tả chuỗi hành vi trong các kịch bản lừa đảo qua email.
 
 ---
 
-### 2.2. Email và URL cùng xuất phát từ một IP
+## 2. Phân tích hành vi dựa trên các mối quan hệ
 
-**Quan hệ:**
-Email → SENT_FROM → IPAddress (192.168.1.10)
-URL → HOSTED_BY → IPAddress (192.168.1.10)
+### 2.1. Phân tích quan hệ Email – URL (CONTAINS_LINK)
 
- Phân tích:
+Quan hệ `CONTAINS_LINK` cho thấy email có chứa liên kết dẫn ra bên ngoài. Đây là một đặc trưng thường gặp trong các chiến dịch phishing, nơi kẻ tấn công dụ người dùng truy cập vào một website không thuộc hệ thống email.
 
-- Email gửi đi và website đều sử dụng cùng một địa chỉ IP.
-- Điều này cho thấy cùng một thực thể đang kiểm soát cả hệ thống gửi email và website.
-
- **Dấu hiệu mạnh của hành vi gian lận có chủ đích**, không phải hoạt động ngẫu nhiên.
+Trong dữ liệu hiện tại, URL có tên miền gợi nhớ tới thương hiệu ngân hàng. Đây là một dấu hiệu heuristic thường được sử dụng trong các chiến dịch lừa đảo. Tuy nhiên, do hệ thống chưa tích hợp các nguồn kiểm chứng bên ngoài (WHOIS, SSL, blacklist), dấu hiệu này chỉ được xem là **nghi vấn**, chưa đủ cơ sở để kết luận gian lận.
 
 ---
 
-### 2.3. IPAddress đóng vai trò trung tâm
+### 2.2. Phân tích quan hệ Email – IPAddress (SENT_FROM)
 
-**Cấu trúc quan hệ:**
-IPAddress (192.168.1.10)
-↑ ↑
-SENT_FROM HOSTED_BY
-↑ ↑
-Email URL
+Quan hệ `SENT_FROM` cho phép truy vết nguồn gửi email. Trong trường hợp hiện tại, mỗi địa chỉ IP chỉ liên quan đến một email duy nhất, do đó:
 
- Phân tích:
+- Chưa thể kết luận IP là nguồn phát tán hàng loạt.
+- IP mới chỉ đóng vai trò là điểm kết nối hạ tầng, chưa phải là node trung tâm (hub).
 
-- IPAddress đóng vai trò là **node trung tâm (hub)** trong đồ thị.
-- IP vừa là nguồn gửi email, vừa là nơi lưu trữ website.
-
-Mô hình này thường xuất hiện trong:
-- Máy chủ phishing
-- Botnet
-- Hệ thống gửi email rác
-
- **Địa chỉ IP có mức rủi ro cao**.
+Thông tin này đóng vai trò quan trọng khi hệ thống được mở rộng với nhiều email hơn trong tương lai.
 
 ---
 
-## 3. Phát hiện mẫu gian lận (Fraud Pattern)
+### 2.3. Phân tích quan hệ URL – IPAddress (HOSTED_BY)
 
-Từ đồ thị, hệ thống phát hiện một mẫu gian lận điển hình:
+Quan hệ `HOSTED_BY` cho thấy website được lưu trữ trên một địa chỉ IP cụ thể. Việc URL và Email cùng liên quan đến một IP cho phép hệ thống nhận diện mối liên hệ giữa nội dung email và hạ tầng kỹ thuật.
 
-### 3.1. Fraud Pattern: Email – URL – IP Triangle
+Tuy nhiên, trong tập dữ liệu demo hiện tại (1 Email – 1 URL – 1 IP), mối quan hệ này chỉ mang tính mô tả cấu trúc, chưa đủ để suy luận hành vi gian lận có chủ đích.
+
+---
+
+## 3. Phát hiện mẫu hành vi (Fraud Pattern)
+
+Từ cấu trúc đồ thị, hệ thống xác định được mẫu hành vi cơ bản:
+
+### Mẫu Email – URL – IP Triangle
+
 Email → URL → IP
 ↓ ↑
 └─── IP ────┘
 
- Đặc điểm của mẫu:
+Mẫu này phản ánh chuỗi hành vi thường gặp trong các kịch bản phishing. Tuy nhiên, mẫu chỉ thực sự mang tính gian lận khi các mối quan hệ này lặp lại với nhiều email hoặc nhiều URL.
 
-- Email chứa liên kết.
-- Liên kết dẫn tới website do chính IP gửi email lưu trữ.
-- Không tồn tại thực thể trung gian đáng tin cậy.
-
- Đây là **mẫu phishing phổ biến trong thực tế**.
+Với dữ liệu hiện tại, mẫu này được xem là **dấu hiệu nghi vấn ban đầu**, chưa phải bằng chứng xác thực của hành vi gian lận.
 
 ---
 
-## 4. Đánh giá mức độ rủi ro (Risk Assessment)
+## 4. Đánh giá mức độ rủi ro theo luật chấm điểm của hệ thống
 
-Hệ thống áp dụng luật chấm điểm rủi ro như sau:
+Hệ thống áp dụng luật chấm điểm rủi ro đã được cài đặt trong project như sau:
 
 | Điều kiện | Điểm |
 |---------|------|
-| Email chứa URL | +30 |
-| Email gửi từ IP | +20 |
-| URL host trên cùng IP | +30 |
-| **Tổng điểm** | **80** |
+| Email có chứa URL | +30 |
+| Email được gửi từ IP | +20 |
+| IP gửi từ ≥ 2 email | +30 |
+| URL xuất hiện trong ≥ 2 email | +30 |
 
- Kết luận:
+### Áp dụng cho dữ liệu demo hiện tại
 
-- **Risk Score**: 80
-- **Verdict**: **FRAUD (Gian lận)**
+- Email có chứa URL → +30  
+- Email có IP gửi → +20  
+- IP chỉ gửi 1 email → không cộng  
+- URL chỉ xuất hiện trong 1 email → không cộng  
+
+👉 **Tổng điểm rủi ro: 50**
+
+### Kết luận đánh giá
+
+- **Risk Score**: 50  
+- **Verdict**: **SUSPICIOUS (ĐÁNG NGHI NGỜ)**  
+
+Kết quả này phản ánh đúng nguyên tắc của hệ thống: **không kết luận gian lận khi dữ liệu chưa đủ lớn**, đồng thời vẫn ghi nhận các dấu hiệu rủi ro ban đầu.
 
 ---
 
-## 5. Lợi ích của mô hình đồ thị trong phân tích gian lận
+## 5. Vai trò của cơ sở dữ liệu đồ thị trong phân tích gian lận
 
-### 5.1. Nếu sử dụng cơ sở dữ liệu quan hệ
+So với cơ sở dữ liệu quan hệ, việc sử dụng **Neo4j Graph Database** mang lại các lợi ích rõ rệt:
 
-- Khó phát hiện các mối liên kết nhiều bước.
-- Cần thực hiện nhiều phép JOIN phức tạp.
-- Thiếu tính trực quan trong phân tích hành vi.
+- Truy vết trực quan chuỗi hành vi **Email → URL → IP**.
+- Dễ dàng phát hiện các mẫu lặp khi dữ liệu tăng lên.
+- Không cần thực hiện các phép JOIN phức tạp.
+- Linh hoạt mở rộng mô hình với các node mới như: `User`, `Device`, `Domain`, `ASN`.
 
-### 5.2. Khi sử dụng Neo4j Graph Database
-
-- Truy vết mối quan hệ rõ ràng, trực quan.
-- Dễ phát hiện các hành vi ẩn trong dữ liệu.
-- Dễ mở rộng mô hình với các node mới như:
-  - User
-  - Device
-  - Domain
-  - ASN
-
- Graph Database cho phép **phát hiện gian lận dựa trên hành vi**, không chỉ dựa trên dữ liệu đơn lẻ.
+Graph Database cho phép phát hiện gian lận **dựa trên hành vi và mối quan hệ**, thay vì chỉ dựa trên thuộc tính đơn lẻ của từng thực thể.
 
 ---
 
 ## 6. Kết luận phân tích
 
-Từ đồ thị **Email – URL – IPAddress**, hệ thống đã phát hiện một mô hình gian lận điển hình, trong đó email lừa đảo chứa liên kết dẫn tới website giả mạo, và cả hai đều được kiểm soát bởi cùng một địa chỉ IP. Mối quan hệ chặt chẽ giữa các thực thể cho thấy hành vi gian lận có chủ đích.
+Từ đồ thị **Email – URL – IPAddress**, hệ thống đã xác định được các mối liên hệ quan trọng phản ánh hành vi đáng nghi trong bối cảnh phishing. Mặc dù tập dữ liệu hiện tại chưa đủ để kết luận gian lận, mô hình đồ thị đã chứng minh khả năng mô hình hóa, truy vết và đánh giá rủi ro một cách trực quan và có hệ thống.
 
-Việc sử dụng **cơ sở dữ liệu đồ thị** giúp hệ thống dễ dàng truy vết, phân tích và đánh giá rủi ro dựa trên cấu trúc quan hệ, điều mà các hệ quản trị cơ sở dữ liệu truyền thống khó thực hiện một cách hiệu quả.
-
-
-
-
-
+Khi dữ liệu được mở rộng (nhiều email cùng IP hoặc cùng URL), cùng một mô hình này sẽ cho phép hệ thống tự động nâng mức đánh giá rủi ro và phát hiện các hành vi gian lận có chủ đích.
