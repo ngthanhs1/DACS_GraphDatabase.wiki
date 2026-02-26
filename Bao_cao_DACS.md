@@ -6,10 +6,6 @@
 
 **Công nghệ**: Spring Boot (Java), Neo4j, HTML/CSS/JS (D3.js)
 
-> Ghi chú: File này được soạn theo Markdown để dễ copy sang Word. Các sơ đồ dùng Mermaid có thể (1) dán vào công cụ render Mermaid để xuất PNG/SVG, hoặc (2) giữ nguyên nếu bạn dùng Word + plugin hỗ trợ.
-
----
-
 ## MỤC LỤC
 
 - [LỜI MỞ ĐẦU](#lời-mở-đầu)
