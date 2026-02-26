@@ -6,6 +6,7 @@
 
 **Công nghệ**: Spring Boot (Java), Neo4j, HTML/CSS/JS (D3.js)
 
+
 ## MỤC LỤC
 
 - [LỜI MỞ ĐẦU](#lời-mở-đầu)
@@ -35,6 +36,31 @@
 - **ACID**: Atomicity, Consistency, Isolation, Durability
 - **D3.js**: Data-Driven Documents (thư viện trực quan hóa)
 - **Triad**: cấu trúc tam giác Email–URL–IP (ngữ cảnh tối thiểu trong đồ án)
+
+## DANH MỤC HÌNH VÀ BẢNG (GỢI Ý)
+
+> Phần này giúp khi dán sang Word có thể làm “Danh mục hình/bảng”. Nhóm chúng em sẽ chèn screenshot và cập nhật số trang trong Word.
+
+**Danh mục hình (đề xuất)**
+- Hình 1.1: Đồ thị đơn giản (minh họa)
+- Hình 1.2: Property graph Email–URL–IP (minh họa)
+- Hình 2.1: Luồng tổng quát hệ thống (Frontend–Backend–Neo4j)
+- Hình 3.1: Use case tổng quan
+- Hình 3.2: Sequence ingest
+- Hình 3.3: Sequence analyze
+- Hình 3.4: Activity diagram demo
+- Hình 4.1: Kiến trúc 3 tầng
+- Hình 6.1: Pattern detection flow
+- Hình 7.1: Screenshot UI graph (trước analyze)
+- Hình 7.2: Screenshot UI graph (sau analyze)
+- Hình 7.3: Screenshot report
+- Hình 7.4: Screenshot Neo4j Browser (MATCH triad)
+
+**Danh mục bảng (đề xuất)**
+- Bảng 4.1: Data Dictionary (thuộc tính node)
+- Bảng 4.2: Bảng chấm điểm Email
+- Bảng 4.3: Bảng endpoint API chính
+- Bảng 7.1: Kết quả thực nghiệm theo kịch bản
 
 ---
 
@@ -78,7 +104,7 @@ Trong đó:
 - $V$ (Vertices/Nodes): tập các **đỉnh**, đại diện cho các thực thể/đối tượng.
 - $E$ (Edges): tập các **cạnh**, biểu diễn quan hệ giữa các đỉnh.
 
-> **Minh họa (hình tự vẽ)**: Bạn có thể chèn một hình bất kỳ mô tả vài đỉnh và cạnh, ví dụ 5 đỉnh và các cạnh nối.
+> **Hình 1.1 (minh họa)**: Ví dụ một đồ thị đơn giản gồm 5 đỉnh và các cạnh nối giữa các đỉnh (chèn hình tự vẽ hoặc hình minh họa).
 
 #### 1.1.2 Đỉnh (Node) và Cạnh (Edge)
 
@@ -147,6 +173,36 @@ Một số chỉ số đơn giản nhưng hữu ích khi phân tích gian lận/
 
 Các chỉ số nâng cao (định hướng mở rộng): PageRank, betweenness/closenness centrality, community detection.
 
+#### 1.1.8 Đường đi (Path), chu trình (Cycle) và ý nghĩa trong truy vết
+
+- **Walk**: chuỗi các đỉnh/cạnh liên tiếp (có thể lặp đỉnh/cạnh).
+- **Trail**: walk không lặp cạnh.
+- **Path (đường đi đơn)**: walk không lặp đỉnh.
+- **Cycle (chu trình)**: path bắt đầu và kết thúc tại cùng một đỉnh.
+
+Trong bài toán gian lận/phishing, các truy vấn thường có dạng “tìm path” hoặc “tìm các node trong bán kính k bước” để:
+- Truy vết nguồn gốc (Email dẫn tới URL nào, URL host ở IP nào).
+- Phát hiện cấu trúc lặp (ví dụ nhiều Email → cùng URL).
+
+#### 1.1.9 Thuật toán duyệt cơ bản: BFS và DFS
+
+Hai thuật toán duyệt đồ thị phổ biến:
+
+- **BFS (Breadth-First Search)**: duyệt theo từng lớp (level) từ node nguồn. Phù hợp khi cần tìm các node trong k bước hoặc đường đi ngắn nhất trên đồ thị không trọng số.
+- **DFS (Depth-First Search)**: đi sâu theo nhánh, phù hợp để tìm thành phần liên thông, phát hiện chu trình, hoặc liệt kê đường đi.
+
+Trong Graph DB, traversal thường được hệ quản trị tối ưu nội bộ; người dùng mô tả pattern/truy vết bằng truy vấn (Cypher) thay vì tự hiện thực BFS/DFS.
+
+#### 1.1.10 Độ phức tạp (mang tính khái quát)
+
+Với biểu diễn danh sách kề, BFS/DFS có độ phức tạp thời gian xấp xỉ:
+
+$$O(|V| + |E|)$$
+
+Ý nghĩa trong thực tế:
+- Nếu truy vấn “quét” quá rộng (ví dụ không giới hạn), traversal có thể nặng.
+- Do đó, khi thiết kế truy vấn pattern nên giới hạn theo loại node, hướng cạnh, hoặc điều kiện lọc.
+
 ---
 
 ### 1.2 Cơ sở dữ liệu đồ thị (Graph Database)
@@ -167,7 +223,7 @@ Khác với RDBMS, graph database lưu trữ quan hệ như một cấu trúc li
 - Node/relationship có **properties** dạng key–value.
 - Relationship có **type** (ví dụ `CONTAINS_LINK`, `SENT_FROM`) và **hướng**.
 
-> Minh họa: Bạn có thể chèn hình/đồ thị thể hiện node (Email/URL/IP) và relationship.
+> **Hình 1.2 (minh họa)**: Property graph với các node Email/URL/IP và các relationship có hướng.
 
 #### 1.2.3 Node – Relationship – Property
 
@@ -192,6 +248,28 @@ Hạn chế:
 - Cấu trúc lặp lại theo chiến dịch.
 
 Do đó, Graph Database phù hợp để mô hình hóa và truy vấn dạng “pattern query”, “truy vết” và “phân cụm”.
+
+#### 1.2.6 Ràng buộc (Constraints) và chỉ mục (Index) trong Graph DB
+
+Trong hệ thống demo, nhóm chuẩn hóa định danh node bằng property `id` (ví dụ `Email:<value>`). Với các hệ thống thực tế, nên tăng tính nhất quán bằng constraint/index:
+
+- **Unique constraint**: đảm bảo `id` là duy nhất theo từng label.
+- **Index**: tăng tốc truy vấn `MATCH (n {id: ...})` hoặc `MATCH (n:Email {value: ...})`.
+
+Ví dụ (tham khảo cho Neo4j, mang tính định hướng):
+
+```cypher
+CREATE CONSTRAINT email_id_unique IF NOT EXISTS
+FOR (e:Email) REQUIRE e.id IS UNIQUE;
+
+CREATE CONSTRAINT url_id_unique IF NOT EXISTS
+FOR (u:URL) REQUIRE u.id IS UNIQUE;
+
+CREATE CONSTRAINT ip_id_unique IF NOT EXISTS
+FOR (i:IPAddress) REQUIRE i.id IS UNIQUE;
+```
+
+Trong phạm vi đồ án, việc dùng `MERGE` + quy ước `id` đã giúp hạn chế trùng; phần constraint có thể trình bày như một hướng hoàn thiện.
 
 ---
 
@@ -248,6 +326,72 @@ MATCH (u:URL)<-[:CONTAINS_LINK]-(e:Email)
 RETURN u.value, count(DISTINCT e) AS emailCount
 ORDER BY emailCount DESC;
 ```
+
+#### 1.3.4 Cypher nâng cao (OPTIONAL MATCH, WITH, EXISTS, COUNT)
+
+Trong triển khai của đồ án, một số kỹ thuật Cypher quan trọng được sử dụng để phục vụ phân tích:
+
+1) **`OPTIONAL MATCH`**
+- Dùng khi muốn lấy dữ liệu “có hoặc không” (ví dụ Email có thể chưa có URL/IP).
+- Tránh làm mất dòng kết quả do thiếu quan hệ.
+
+2) **`WITH`**
+- Dùng để gom nhóm (aggregation), truyền biến trung gian giữa các pha truy vấn.
+- Rất hữu ích khi tính toán score từng bước.
+
+3) **`EXISTS { MATCH ... }`**
+- Dùng để kiểm tra sự tồn tại của một pattern con.
+- Trong đồ án, dùng để kiểm tra triad (tam giác Email–URL–IP) trước khi chấm điểm.
+
+4) **`COUNT { (pattern) }`**
+- Tính số lần xuất hiện của pattern ngay trong truy vấn.
+- Dùng để kiểm tra shared URL/shared IP.
+
+Ví dụ (mang tính giải thích) kiểm tra triad:
+
+```cypher
+MATCH (e:Email)
+WITH e,
+  EXISTS {
+    MATCH (e)-[:CONTAINS_LINK]->(:URL)-[:HOSTED_BY]->(i:IPAddress)
+    MATCH (e)-[:SENT_FROM]->(i)
+  } AS hasTriad
+RETURN e.value, hasTriad;
+```
+
+#### 1.3.5 Neo4j: ACID, giao dịch và ý nghĩa với dữ liệu quan hệ
+
+Neo4j hỗ trợ giao dịch theo mô hình ACID, giúp:
+- Các thao tác ingest/update (MERGE/SET) có tính nhất quán.
+- Tránh trạng thái “nửa chừng” khi một phần quan hệ được tạo còn phần khác thất bại.
+
+Trong phạm vi demo, điều này giúp kịch bản ingest/analyze có thể chạy lặp và quan sát được kết quả ổn định.
+
+#### 1.3.6 Kiến trúc Neo4j ở mức khái quát (phục vụ thuyết trình)
+
+- Neo4j lưu trữ node/relationship dạng cấu trúc liên kết (adjacency) giúp traversal nhanh.
+- Driver (Bolt) giúp ứng dụng backend gửi query Cypher và nhận kết quả.
+- Index/constraint giúp tăng tốc truy vấn theo thuộc tính và đảm bảo không trùng.
+
+> **Hình 1.3 (gợi ý)**: Sơ đồ “Spring Boot → Bolt Driver → Neo4j” và các lớp (Controller/Service/DB).
+
+#### 1.3.7 Property Graph và RDF (tham khảo mở rộng)
+
+Hai mô hình dữ liệu đồ thị phổ biến:
+- **Property Graph (Neo4j)**: node/relationship có properties và label/type.
+- **RDF/Triple Store**: dữ liệu dạng bộ ba (subject–predicate–object), thường dùng trong semantic web.
+
+Trong đồ án, property graph phù hợp hơn vì:
+- Dễ biểu diễn node theo loại (Email/URL/IP).
+- Dễ lưu thuộc tính phục vụ demo (`riskScore`, `verdict`, `layoutX/Y`).
+
+#### 1.3.8 Tối ưu truy vấn (khái quát)
+
+Một số nguyên tắc khi viết Cypher để tránh truy vấn nặng:
+- Bắt đầu từ node có điều kiện lọc rõ (theo label hoặc property có index).
+- Giới hạn phạm vi traversal (ví dụ chỉ 2-hop/3-hop cần thiết).
+- Tránh `MATCH (n)` không điều kiện trên đồ thị lớn.
+- Dùng aggregation hợp lý và kiểm soát `collect()`.
 
 ---
 
@@ -423,6 +567,70 @@ Trong hệ thống, một Email được xem là có triad khi tồn tại đồ
 
 Triad giúp đảm bảo “chuỗi hành vi” hoàn chỉnh Email → URL → IP và tránh việc gán nhãn khi chỉ có dữ liệu rời rạc.
 
+### 2.5 Các kịch bản nghiệp vụ minh họa
+
+Để thuyết trình/demo rõ giá trị của Graph DB, nhóm chúng em xây dựng các kịch bản tối thiểu nhưng có ý nghĩa:
+
+#### 2.5.1 Kịch bản A: Một chuỗi đơn lẻ (single triad)
+
+- Mô tả: 1 Email chứa 1 URL và được gửi từ 1 IP; URL host trên đúng IP đó.
+- Ý nghĩa: chứng minh hệ thống mô hình hóa được chuỗi Email → URL → IP.
+- Kỳ vọng: sau analyze, Email đủ triad sẽ có `hasTriad=true` và được gán verdict theo score.
+
+#### 2.5.2 Kịch bản B: Shared URL (phishing campaign)
+
+- Mô tả: nhiều Email khác nhau cùng trỏ tới một URL.
+- Ý nghĩa: biểu hiện “campaign phát tán” (một link được gửi hàng loạt).
+- Kỳ vọng: URL có thể tăng score ở nhánh phân tích tổng quan; nhóm `/analysis/url-risk` cho thấy `emailCount` tăng và indicator `URL_DUOC_NHIEU_EMAIL_TRO_TOI`.
+
+#### 2.5.3 Kịch bản C: Shared IP (hạ tầng gửi tập trung)
+
+- Mô tả: nhiều Email được gửi từ cùng một IP.
+- Ý nghĩa: biểu hiện hạ tầng spam/botnet hoặc hệ thống gửi hàng loạt.
+- Kỳ vọng: IP có thể tăng score theo rule shared IP; nhóm `/analysis/ip-risk` cho thấy `emailCount` tăng và indicator `IP_DUNG_BOI_NHIEU_EMAIL`.
+
+#### 2.5.4 Kịch bản D: Dữ liệu thiếu triad (để thấy UNKNOWN)
+
+- Mô tả: người dùng chỉ nhập Email+URL hoặc Email+IP.
+- Ý nghĩa: chứng minh cơ chế triad-gating giúp tránh kết luận khi thiếu ngữ cảnh.
+- Kỳ vọng: `/api/graph/analyze` trả về `hasTriad=false` và `verdict=UNKNOWN` cho Email tương ứng.
+
+### 2.6 Tiêu chí đánh giá (Acceptance Criteria)
+
+Các tiêu chí để xem hệ thống đạt mục tiêu đồ án:
+
+1) **Đúng mô hình**
+- Ingest tạo đúng node/relationship, không trùng dữ liệu khi gọi lại cùng input.
+
+2) **Đúng truy vết/pattern**
+- Truy vấn Email → URL → IP trả đúng chuỗi liên kết.
+- Shared URL/shared IP phản ánh được tần suất dùng chung.
+
+3) **Đúng phân tích tổng quan (triad-gating)**
+- Node chưa đủ triad giữ UNKNOWN.
+- Node đủ triad có verdict và score nhất quán với luật.
+
+4) **Đúng trải nghiệm demo**
+- UI hiển thị được graph, lọc được theo verdict/type, xem được thông tin node.
+- Trang report thống kê được theo verdict.
+
+### 2.7 Các tình huống biên và cách xử lý
+
+#### 2.7.1 Dữ liệu trùng lặp
+
+Khi người dùng gọi ingest nhiều lần với cùng Email/URL/IP, hệ thống dùng `MERGE` để:
+- Không tạo trùng node.
+- Không tạo trùng relationship.
+
+#### 2.7.2 Dữ liệu rời rạc (orphan nodes)
+
+Nếu người dùng chỉ tạo node hoặc chỉ có quan hệ theo cặp, Email/URL/IP có thể chưa hình thành triad. Khi đó:
+- `/api/graph/analyze` giữ `verdict=UNKNOWN` và `riskScore=0`.
+
+#### 2.7.3 Dữ liệu “lệch” (URL host khác IP gửi)
+
+Trong kịch bản thực tế, URL trong email có thể host trên IP khác IP gửi email. Với mô hình hiện tại, triad được định nghĩa theo tam giác cùng IP (để minh họa rõ ràng). Đây là một giới hạn có chủ đích của demo và có thể mở rộng sau (ví dụ chuyển sang triad mềm: Email–URL và URL–IP là đủ).
+
 ---
 
 ## CHƯƠNG 3: PHÂN TÍCH HỆ THỐNG
@@ -566,6 +774,51 @@ sequenceDiagram
   API-->>FE: nodes + links (đã có verdict/score)
 ```
 
+### 3.5 Biểu đồ hoạt động (Activity Diagram)
+
+Biểu đồ hoạt động mô tả luồng thao tác chính của người dùng khi demo:
+
+```mermaid
+flowchart TD
+  S([Start]) --> I[Nhập email/url/ip]
+  I --> L{Đủ 3 trường?}
+  L -- Có --> A1[Gọi /api/graph/link]
+  L -- Không --> A2[Gọi /api/graph/link-partial]
+  A1 --> R1[Neo4j MERGE node + relationship]
+  A2 --> R1
+  R1 --> V[UI gọi /api/graph/full để vẽ graph]
+  V --> Q{Người dùng bấm Analyze?}
+  Q -- Không --> E([End])
+  Q -- Có --> AN[Gọi /api/graph/analyze]
+  AN --> R2[Neo4j SET riskScore + verdict]
+  R2 --> V2[UI refresh graph + report]
+  V2 --> E
+```
+
+### 3.6 Sơ đồ luồng dữ liệu (Data Flow)
+
+Ở mức khái quát, hệ thống có 3 luồng dữ liệu chính:
+
+1) **Ingest**: Client gửi input (email/url/ip) → Backend chuyển thành Cypher `MERGE` → Neo4j lưu node/cạnh.
+2) **Analyze**: Client gọi analyze → Backend truy vấn thống kê lân cận + triad → Neo4j cập nhật thuộc tính verdict/score.
+3) **Visualize**: Client gọi full graph → Backend trả JSON nodes/links → D3 hiển thị.
+
+```mermaid
+flowchart LR
+  U[User] --> FE[Frontend]
+  FE -->|Input: email/url/ip| API[REST API]
+  API -->|MERGE/MATCH/SET| DB[(Neo4j)]
+  DB -->|Nodes/Links + Properties| API
+  API -->|JSON| FE
+```
+
+### 3.7 Ràng buộc và yêu cầu phi chức năng (bổ sung)
+
+- **Tính nhất quán dữ liệu**: cùng một thực thể chỉ có một node (dựa trên `id` chuẩn hóa + `MERGE`).
+- **Khả năng quan sát**: có `health` endpoint và trang report.
+- **Tính tái lập demo**: các kịch bản ingest/analyze nên chạy lặp lại và cho kết quả giải thích được.
+- **Bảo mật cấu hình**: thông tin kết nối DB (URI/username/password) không hard-code.
+
 ---
 
 ## CHƯƠNG 4: THIẾT KẾ HỆ THỐNG
@@ -636,6 +889,48 @@ flowchart LR
   U -->|HOSTED_BY| I
 ```
 
+#### 4.2.4 Từ điển dữ liệu (Data Dictionary)
+
+Để báo cáo thống nhất với triển khai, nhóm mô tả các thuộc tính chính như sau.
+
+**A) Node `Email`**
+
+| Thuộc tính | Kiểu | Ý nghĩa | Nguồn cập nhật |
+|---|---|---|---|
+| `id` | string | Định danh duy nhất: `Email:<value>` | Ingest (`MERGE`) |
+| `value` | string | Email thô | Ingest |
+| `riskScore` | number | Điểm rủi ro (0–100) | `/api/graph/analyze` |
+| `verdict` | string | SAFE/SUSPICIOUS/FRAUD/UNKNOWN | `/api/graph/analyze` |
+| `layoutX`, `layoutY` | number | Tọa độ layout (tùy chọn) | `/api/graph/layout/save` |
+
+**B) Node `URL`**
+
+| Thuộc tính | Kiểu | Ý nghĩa | Nguồn cập nhật |
+|---|---|---|---|
+| `id` | string | `URL:<value>` | Ingest |
+| `value` | string | URL thô | Ingest |
+| `riskScore` | number | Điểm rủi ro (0–100) | `/api/graph/analyze` |
+| `verdict` | string | SAFE/SUSPICIOUS/FRAUD/UNKNOWN | `/api/graph/analyze` |
+| `layoutX`, `layoutY` | number | Tọa độ layout (tùy chọn) | `/api/graph/layout/save` |
+
+**C) Node `IPAddress`**
+
+| Thuộc tính | Kiểu | Ý nghĩa | Nguồn cập nhật |
+|---|---|---|---|
+| `id` | string | `IPAddress:<value>` | Ingest |
+| `value` | string | IP thô | Ingest |
+| `riskScore` | number | Điểm rủi ro (0–100) | `/api/graph/analyze` |
+| `verdict` | string | SAFE/SUSPICIOUS/FRAUD/UNKNOWN | `/api/graph/analyze` |
+| `layoutX`, `layoutY` | number | Tọa độ layout (tùy chọn) | `/api/graph/layout/save` |
+
+**D) Relationship types**
+
+| Relationship | Hướng | Ý nghĩa |
+|---|---|---|
+| `CONTAINS_LINK` | Email → URL | Email chứa URL |
+| `SENT_FROM` | Email → IPAddress | Email gửi từ IP |
+| `HOSTED_BY` | URL → IPAddress | URL host trên IP |
+
 ### 4.3 Thiết kế thuật toán phân tích rủi ro (rule-based)
 
 #### 4.3.1 Nguyên tắc chấm điểm
@@ -668,6 +963,47 @@ Một URL đáng nghi khi nhiều Email cùng `CONTAINS_LINK` tới URL đó.
   - `score >= 60` → `FRAUD`
   - `0 < score < 60` → `SUSPICIOUS`
   - `score = 0` → `SAFE`
+
+#### 4.3.6 Bảng chấm điểm và giả mã (pseudocode)
+
+**A) Thành phần điểm cho Email (đúng theo triển khai)**
+
+| Điều kiện (khi đã đủ triad) | Điểm |
+|---|---:|
+| Email có ít nhất 1 URL | +30 |
+| Email có ít nhất 1 IP nguồn | +20 |
+| Có IP trong danh sách IP của Email mà IP đó được >1 Email dùng (`shared IP`) | +30 |
+| Có URL trong danh sách URL của Email mà URL đó xuất hiện trong >1 Email (`shared URL`) | +30 |
+
+Chuẩn hóa: nếu tổng điểm > 100 thì cắt về 100.
+
+**B) Pseudocode tổng quan**
+
+```text
+for each Email e:
+  urls = URLs linked by (e)-[:CONTAINS_LINK]->(u)
+  ips  = IPs linked by (e)-[:SENT_FROM]->(i)
+  hasTriad = exists (u in urls, i in ips) such that (u)-[:HOSTED_BY]->(i)
+
+  if not hasTriad:
+    score = 0
+    verdict = UNKNOWN
+  else:
+    score = 0
+    if urls not empty: score += 30
+    if ips not empty:  score += 20
+    if exists ip in ips with countEmailsSentFrom(ip) > 1: score += 30
+    if exists url in urls with countEmailsContaining(url) > 1: score += 30
+    score = min(score, 100)
+
+    if score >= 60: verdict = FRAUD
+    else if score > 0: verdict = SUSPICIOUS
+    else verdict = SAFE
+
+  persist e.riskScore = score and e.verdict = verdict
+```
+
+Ghi chú: URL và IP trong `/api/graph/analyze` đang dùng rule tối giản (shared → 30) để phục vụ tô màu trực quan; chi tiết thống kê nằm ở nhóm `/api/graph/analysis/*`.
 
 #### 4.3.5 Hai nhóm API phân tích (để tránh hiểu nhầm)
 
@@ -740,6 +1076,17 @@ Ghi chú quan trọng:
 
 Trong repo, phiên bản hoàn chỉnh để chạy demo nằm trong thư mục `complete/`.
 
+### 5.0.1 Checklist trước khi chạy demo
+
+- [ ] Đã có Neo4j đang chạy (local/cloud)
+- [ ] Có URI/username/password hợp lệ
+- [ ] Đã export biến môi trường NEO4J_*
+- [ ] JVM 17 đang được dùng (hoặc `JAVA_HOME` trỏ về JDK 17)
+- [ ] Ứng dụng Spring Boot chạy ở `localhost:8080`
+- [ ] Gọi `/api/graph/health` trả `status=connected`
+
+> **Hình 5.1 (screenshot)**: terminal chạy `./gradlew bootRun` và log “Started ServingWebContentApplication”.
+
 ### 5.1 Cài đặt Backend
 
 #### 5.1.1 Model Layer
@@ -799,6 +1146,14 @@ export NEO4J_DATABASE='neo4j'
 
 Trong cấu hình Spring Boot, các giá trị kết nối Neo4j được đọc từ biến môi trường để tránh hard-code mật khẩu vào source.
 
+#### 5.2.1 Giải thích nhanh các biến môi trường
+
+- `NEO4J_URI`: địa chỉ kết nối (ví dụ `neo4j://localhost:7687` hoặc `neo4j+s://...`)
+- `NEO4J_USERNAME`, `NEO4J_PASSWORD`: thông tin đăng nhập
+- `NEO4J_DATABASE`: tên database (thường là `neo4j`)
+
+> **Lưu ý bảo mật**: Không commit mật khẩu thật lên repo; ưu tiên `.env` ở máy cá nhân và đưa vào biến môi trường khi chạy.
+
 ### 5.3 Build và chạy ứng dụng
 
 #### 5.3.1 Chạy bằng Gradle Wrapper (khuyến nghị)
@@ -814,6 +1169,13 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew bootRun
 ```
 
+Sau khi chạy, có thể kiểm tra nhanh:
+
+```bash
+curl http://localhost:8080/api/graph/health
+curl http://localhost:8080/api/graph/full
+```
+
 #### 5.3.2 Chạy bằng Maven (nếu máy có cài Maven)
 
 Do Maven Wrapper trong thư mục `complete/` không kèm đầy đủ file wrapper, có thể chạy bằng Maven hệ thống nếu đã cài:
@@ -822,6 +1184,19 @@ Do Maven Wrapper trong thư mục `complete/` không kèm đầy đủ file wrap
 mvn -version
 mvn spring-boot:run
 ```
+
+### 5.4 Dữ liệu mẫu và quy trình reset demo
+
+Trong quá trình demo/thực nghiệm, nhóm có thể cần chạy lại nhiều lần. Một số gợi ý để “reset” dữ liệu:
+
+- Cách 1 (khuyến nghị): tạo một Neo4j database riêng cho demo và xóa DB sau khi demo.
+- Cách 2: chạy Cypher xóa toàn bộ node (chỉ dùng trên DB demo):
+
+```cypher
+MATCH (n) DETACH DELETE n;
+```
+
+> **Hình 5.2 (screenshot)**: Neo4j Browser chạy câu lệnh xóa dữ liệu demo.
 
 Sau khi chạy thành công:
 - Trang chính (graph): `http://localhost:8080/`
@@ -834,6 +1209,22 @@ Sau khi chạy thành công:
 - Trang report: thống kê và xuất dữ liệu.
 
 Ghi chú: giao diện được phục vụ trực tiếp từ Spring Boot static resources, nên khi backend chạy là UI cũng truy cập được.
+
+### 5.5 Kiểm thử và xác nhận chức năng (mức demo)
+
+Trong phạm vi đồ án, nhóm thực hiện kiểm thử theo hướng “kịch bản”:
+- Ingest đủ triad → full graph có đủ 3 node + 3 link.
+- Analyze → Email có triad nhận verdict khác UNKNOWN.
+- Lọc UI theo verdict/type hiển thị đúng.
+
+Nếu cần kiểm thử nhanh bằng lệnh:
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export PATH="$JAVA_HOME/bin:$PATH"
+
+./gradlew test
+```
 
 ---
 
@@ -956,9 +1347,79 @@ flowchart TD
 - Thông tin kết nối Neo4j được cấu hình qua biến môi trường, giảm nguy cơ lộ mật khẩu.
 - API ingest sử dụng `MERGE` để giảm trùng dữ liệu và tránh “bùng nổ” node do nhập lặp.
 
+### 6.5 Phương pháp đánh giá thực nghiệm (đề xuất trình bày trong báo cáo)
+
+Vì đồ án mang tính minh họa, phần đánh giá tập trung vào:
+
+1) **Độ đúng mô hình và truy vấn**
+- Kiểm tra triad và shared pattern có xuất hiện đúng theo dữ liệu ingest.
+
+2) **Độ “giải thích được” (explainability)**
+- Với mỗi verdict đáng nghi, có thể giải thích bằng liên kết nào dẫn đến điểm số.
+
+3) **Độ ổn định khi tăng dữ liệu (mang tính quan sát)**
+- Tăng số Email trỏ cùng URL/IP và quan sát thay đổi score/verdict.
+
+> Bảng 6.1 (điền trong Word): số lượng node/relationship theo từng lần ingest và thời gian phản hồi (ms) của `/api/graph/full` và `/api/graph/analyze`.
+
+### 6.6 Chất lượng dữ liệu và rủi ro hiểu sai
+
+Trong thực tế, dữ liệu phishing có thể nhiễu:
+- URL rút gọn (shortener), redirect chain.
+- IP thay đổi do CDN hoặc NAT.
+- Email giả mạo header.
+
+Trong demo, nhóm chủ động “đơn giản hóa” dữ liệu để nhấn mạnh cấu trúc quan hệ. Khi trình bày, cần nêu rõ đây là giới hạn có chủ đích.
+
+### 6.7 Góc nhìn an toàn (liên hệ môn học DACS)
+
+Mặc dù hệ thống là demo, vẫn có các điểm cần chú ý về an toàn dữ liệu và cấu hình:
+
+1) **Quản lý bí mật (secrets)**
+- Không hard-code mật khẩu DB.
+- Dùng biến môi trường và tránh ghi log lộ credentials.
+
+2) **Validation input**
+- Email/URL/IP nên được validate ở mức cơ bản để tránh dữ liệu “bẩn” và giảm nguy cơ injection.
+- Trong đồ án, ingest dùng query parameter và bind parameter trong `Neo4jClient` giúp giảm rủi ro Cypher injection.
+
+3) **Nguyên tắc kết luận thận trọng**
+- Triad-gating là một cơ chế giảm rủi ro “kết luận sai” khi thiếu ngữ cảnh.
+- Trong báo cáo cần nhấn mạnh: UNKNOWN không đồng nghĩa an toàn, mà là chưa đủ bằng chứng.
+
 ---
 
 ## CHƯƠNG 7: THỰC NGHIỆM HỆ THỐNG
+
+### 7.A Mục tiêu và phạm vi thực nghiệm
+
+Trong đồ án này, “thực nghiệm hệ thống” được hiểu theo nghĩa **thực nghiệm demo/kiểm chứng** (proof-of-concept), tập trung xác nhận:
+
+1) **Tính đúng (correctness) của mô hình đồ thị**
+- Node/relationship được tạo đúng theo dữ liệu nhập.
+- Các pattern chính (triad, shared URL, shared IP) xuất hiện đúng trong Neo4j.
+
+2) **Tính đúng của cơ chế kết luận (triad-gating + rule-based scoring)**
+- Nếu thiếu tam giác Email–URL–IP thì kết quả tổng quan phải là `verdict=UNKNOWN` và `score=0`.
+- Nếu đủ triad, điểm số phản ánh các indicator đã thiết kế.
+
+3) **Khả năng giải thích (explainability) và trình bày**
+- Có thể giải thích vì sao một Email/URL/IP bị đánh dấu đáng nghi dựa vào “dùng chung hạ tầng” và cấu trúc liên kết.
+
+Phạm vi và giả định:
+- Dữ liệu demo do nhóm tự tạo, mang tính minh họa (không đại diện tập dữ liệu thực tế).
+- Mục tiêu không phải benchmark hiệu năng tuyệt đối, mà là quan sát phản hồi API và độ ổn định khi tăng dữ liệu.
+
+### 7.B Thước đo/tiêu chí ghi nhận (gợi ý trình bày trong Word)
+
+Nhóm có thể ghi nhận các tiêu chí sau (định tính + định lượng):
+
+- **Số lượng node/relationship** sau mỗi lần ingest (đối chiếu `/api/graph/full` và Neo4j Browser).
+- **Thời gian phản hồi** (ms) của các API chính (`/api/graph/full`, `/api/graph/analyze`).
+- **Tỷ lệ UNKNOWN** trong tập Email demo (để minh họa triad-gating).
+- **Minh chứng trực quan**: screenshot UI trước/sau analyze; screenshot Neo4j Browser truy vấn triad/shared.
+
+> Gợi ý: đo thời gian phản hồi bằng `curl -w "%{time_total}"` hoặc dùng DevTools Network khi mở UI.
 
 ### 7.0 Chuẩn bị môi trường
 
@@ -970,7 +1431,21 @@ flowchart TD
 curl http://localhost:8080/api/graph/health
 ```
 
+Kỳ vọng:
+- HTTP 200
+- JSON có trường `status` thể hiện kết nối Neo4j thành công.
+
+> **Hình 7.1 (screenshot)**: Kết quả gọi `/api/graph/health` từ terminal hoặc Postman.
+
 ### 7.1 Tạo dữ liệu demo
+
+Mục tiêu của bước này là tạo các cấu trúc đặc trưng:
+- 01 triad tối thiểu (Email–URL–IP)
+- 01 chiến dịch shared URL (nhiều Email → 01 URL)
+- 01 hạ tầng shared IP (nhiều Email → 01 IP)
+- 01 tình huống thiếu triad (để minh họa UNKNOWN)
+
+> **Hình 7.2 (screenshot)**: UI graph sau khi ingest (chưa analyze).
 
 #### 7.1.1 Kịch bản 1: Tạo một triad tối thiểu
 
@@ -980,6 +1455,17 @@ curl "http://localhost:8080/api/graph/link?email=scam@test.com&url=http://fake-b
 
 Kỳ vọng:
 - Tạo đủ 3 node và 3 relationship, hình thành tam giác Email–URL–IP.
+
+Đối chiếu bằng Cypher (minh họa):
+
+```cypher
+MATCH (e:Email {value:"scam@test.com"})-[r1:CONTAINS_LINK]->(u:URL)
+MATCH (e)-[r2:SENT_FROM]->(i:IPAddress)
+MATCH (u)-[r3:HOSTED_BY]->(i)
+RETURN e,u,i,r1,r2,r3;
+```
+
+> **Hình 7.3 (screenshot)**: Neo4j Browser trả về tam giác Email–URL–IP.
 
 #### 7.1.2 Kịch bản 2: Tạo shared URL (campaign)
 
@@ -993,6 +1479,8 @@ Kỳ vọng:
 - URL `http://fake-bank.com` được nhiều Email trỏ tới.
 - Sau khi analyze, URL/Email có thể tăng điểm theo rule shared URL.
 
+Gợi ý tạo thêm 1–2 Email nữa để thấy rõ hiệu ứng (tùy thời gian demo).
+
 #### 7.1.3 Kịch bản 3: Tạo shared IP (hạ tầng gửi)
 
 ```bash
@@ -1001,6 +1489,13 @@ curl "http://localhost:8080/api/graph/link?email=spam3@test.com&url=http://other
 
 Kỳ vọng:
 - IP `192.168.1.10` được nhiều Email `SENT_FROM`.
+
+Đối chiếu nhanh bằng Cypher:
+
+```cypher
+MATCH (i:IPAddress {value:"192.168.1.10"})<-[:SENT_FROM]-(e:Email)
+RETURN i.value, collect(e.value) AS emails, count(DISTINCT e) AS n;
+```
 
 #### 7.1.4 Kịch bản 4: Nhập dữ liệu thiếu triad (để thấy UNKNOWN)
 
@@ -1013,6 +1508,10 @@ curl "http://localhost:8080/api/graph/link-partial?email=orphan@test.com&url=htt
 Kỳ vọng:
 - Chưa đủ tam giác Email–URL–IP nên khi chạy `/api/graph/analyze`, Email này giữ `verdict=UNKNOWN`.
 
+Giải thích:
+- Đây là chủ đích thiết kế để tránh “kết luận khi thiếu ngữ cảnh”.
+- Trên UI, node thiếu triad vẫn tồn tại trong graph nhưng không bị gán nhãn đáng nghi.
+
 ### 7.2 Chạy phân tích
 
 ```bash
@@ -1022,6 +1521,15 @@ curl http://localhost:8080/api/graph/analyze
 Kỳ vọng đọc kết quả:
 - Mỗi phần tử trả về gồm `email` (id), `score`, `verdict`, `hasTriad`.
 - Nếu `hasTriad=false` thì `verdict` là `UNKNOWN` và `score=0`.
+
+Ví dụ kết quả (minh họa):
+
+```json
+[
+  {"email":"Email:scam@test.com","score":60,"verdict":"FRAUD","hasTriad":true},
+  {"email":"Email:orphan@test.com","score":0,"verdict":"UNKNOWN","hasTriad":false}
+]
+```
 
 Ngoài ra, có thể xem phân tích chi tiết:
 
@@ -1035,6 +1543,13 @@ curl http://localhost:8080/api/graph/analysis/ip-risk
 
 - Mở `http://localhost:8080/` xem graph.
 - Mở `http://localhost:8080/report.html` xem report.
+
+Kịch bản quan sát trên UI (gợi ý trình bày):
+1) Trước analyze: graph có node/edge nhưng chưa có `riskScore/verdict`.
+2) Chạy analyze: reload UI hoặc bấm refresh (tùy UI) để xem node được tô/nhóm theo verdict.
+3) Click node: xem panel chi tiết (id/type/score/verdict + các indicator nếu có).
+
+> **Hình 7.4 (screenshot)**: UI graph sau analyze (có phân nhóm theo verdict).
 
 Nếu cần đối chiếu dữ liệu thô mà UI đang dùng:
 
@@ -1054,16 +1569,75 @@ curl -X POST http://localhost:8080/api/graph/layout/save \
 
 Kỳ vọng: response dạng `{"status":"ok","saved":1}`.
 
+Ghi chú:
+- Mục đích của lưu layout là giúp demo ổn định (node không bị “nhảy” vị trí giữa các lần mở).
+- Layout chỉ là thuộc tính hiển thị, không ảnh hưởng logic chấm điểm.
+
 ### 7.4 Đánh giá kết quả
 
 - Xác minh node đủ triad được gán verdict.
 - Node thiếu triad giữ UNKNOWN.
 - Shared URL/IP làm tăng score theo rule.
 
+Đánh giá theo từng tiêu chí:
+
+1) **Đúng mô hình dữ liệu**
+- `MERGE` đảm bảo không tạo trùng node khi ingest lặp.
+- Relationship đúng hướng và đúng type.
+
+2) **Đúng triad-gating**
+- Email thiếu một trong hai cạnh `CONTAINS_LINK` hoặc `SENT_FROM` hoặc thiếu cạnh `HOSTED_BY` giữa URL–IP → `hasTriad=false`.
+
+3) **Đúng rule shared**
+- Khi nhiều Email cùng trỏ một URL hoặc cùng gửi từ một IP, điểm của các thực thể liên quan tăng theo rule.
+
+4) **Tính giải thích được**
+- Có thể truy ngược bằng Cypher: “Email này liên quan URL nào, IP nào, và dùng chung với bao nhiêu Email khác”.
+
 Gợi ý cách thuyết trình dựa trên thực nghiệm:
 - Cho xem một Email đủ triad và một Email thiếu triad để giải thích triad-gating.
 - Tạo 2–3 Email cùng URL để minh họa shared URL (campaign) và thấy điểm tăng.
 - Tạo 2–3 Email cùng IP để minh họa shared IP (hạ tầng gửi).
+
+### 7.5 Bảng kết quả thực nghiệm theo kịch bản (mẫu điền)
+
+> Bảng 7.1 (điền trong Word): Nhóm có thể copy bảng dưới sang Word và điền cột “Quan sát thực tế”.
+
+| Mã kịch bản | Mô tả | API thực hiện | Kỳ vọng | Quan sát thực tế | Minh chứng (Hình) |
+|---|---|---|---|---|---|
+| KS1 | Triad tối thiểu | `GET /api/graph/link` | Tạo 3 node + 3 cạnh tạo tam giác | ... | Hình 7.3 |
+| KS2 | Shared URL | `GET /api/graph/link` | 2–3 Email cùng 1 URL, score tăng | ... | Hình 7.4 |
+| KS3 | Shared IP | `GET /api/graph/link` | 2–3 Email cùng 1 IP, score tăng | ... | Hình 7.4 |
+| KS4 | Thiếu triad | `GET /api/graph/link-partial` | `UNKNOWN`, `score=0` | ... | Hình 7.2 |
+| KS5 | Lưu layout | `POST /api/graph/layout/save` | Lưu vị trí node, reload vẫn giữ | ... | Hình 7.4 |
+
+### 7.6 Quy trình ghi nhận và tái lập (reproducibility)
+
+Để báo cáo có tính “tái lập”, nhóm có thể dùng quy trình sau:
+
+1) Reset dữ liệu demo (xem Chương 5).
+2) Chạy lần lượt KS1 → KS4.
+3) Gọi `/api/graph/full` lưu JSON (làm phụ lục nếu cần).
+4) Chạy `/api/graph/analyze` và lưu JSON kết quả.
+5) Chụp screenshot UI và Neo4j Browser theo danh mục hình.
+
+### 7.7 Lỗi thường gặp khi chạy demo (và cách xử lý)
+
+1) **Kết nối Neo4j thất bại**
+- Dấu hiệu: `/api/graph/health` trả lỗi hoặc status không connected.
+- Cách xử lý: kiểm tra `NEO4J_URI/USERNAME/PASSWORD/DATABASE`, kiểm tra Neo4j đang chạy.
+
+2) **Gradle/Maven lỗi phiên bản Java**
+- Dấu hiệu: build fail yêu cầu Java 17.
+- Cách xử lý: đặt `JAVA_HOME` trỏ về JDK 17 trước khi chạy.
+
+3) **Graph không hiện đủ dữ liệu trên UI**
+- Dấu hiệu: UI trống hoặc thiếu node.
+- Cách xử lý: gọi `/api/graph/full` để xác nhận backend có dữ liệu; nếu có thì kiểm tra console log của browser.
+
+4) **Email/URL/IP không được kết luận (UNKNOWN) dù mong đợi**
+- Dấu hiệu: `hasTriad=false`.
+- Cách xử lý: kiểm tra đã tạo đủ 3 cạnh để thành triad (Email–URL, Email–IP, URL–IP).
 
 ---
 
