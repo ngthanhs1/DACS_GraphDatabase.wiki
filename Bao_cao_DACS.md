@@ -54,7 +54,8 @@
 - Hình 7.1: Screenshot UI graph (trước analyze)
 - Hình 7.2: Screenshot UI graph (sau analyze)
 - Hình 7.3: Screenshot report
-- Hình 7.4: Screenshot Neo4j Browser (MATCH triad)
+- Hình 7.4: Minh họa cụm shared URL/shared IP (sau analyze)
+- Hình 7.5: Screenshot Neo4j Browser (MATCH triad)
 
 **Danh mục bảng (đề xuất)**
 - Bảng 4.1: Data Dictionary (thuộc tính node)
@@ -1568,7 +1569,9 @@ Kịch bản quan sát trên UI (gợi ý trình bày):
 2) Chạy analyze: reload UI hoặc bấm refresh (tùy UI) để xem node được tô/nhóm theo verdict.
 3) Click node: xem panel chi tiết (id/type/score/verdict + các indicator nếu có).
 
-> **Hình 7.4 (screenshot)**: UI graph sau analyze (có phân nhóm theo verdict).
+> **Hình 7.4 (minh họa)**: Minh họa cụm shared URL/shared IP sau analyze (phục vụ chèn hình vào Word). Nếu nhóm có screenshot UI thật, có thể thay ảnh minh họa này bằng screenshot.
+
+![Hình 7.4: Minh họa cụm shared URL/shared IP (sau analyze)](assets/hinh-7-4.png)
 
 Nếu cần đối chiếu dữ liệu thô mà UI đang dùng:
 
@@ -1734,4 +1737,95 @@ ORDER BY emailCount DESC;
 ```cypher
 MATCH (e:Email)-[:CONTAINS_LINK]->(u:URL)-[:HOSTED_BY]->(i:IPAddress)
 RETURN e.value, u.value, i.value;
+```
+
+### Phụ lục C: Seed dữ liệu demo (curl) cho KS1–KS4
+
+Mục tiêu: tạo dữ liệu để demo/chụp ảnh theo đúng các kịch bản trong Chương 7:
+- **KS1**: 01 triad tối thiểu (Email–URL–IP)
+- **KS2**: 01 chiến dịch shared URL (nhiều Email → 01 URL)
+- **KS3**: 01 hạ tầng shared IP (nhiều Email → 01 IP)
+- **KS4**: 01 tình huống thiếu triad (để minh họa `UNKNOWN`)
+
+> Ghi chú: dùng `--data-urlencode` để tránh lỗi ký tự đặc biệt trong URL.
+
+**A) Seed dữ liệu**
+
+```bash
+BASE="http://localhost:8080"
+API="$BASE/api/graph"
+
+# KS1: 01 triad tối thiểu
+curl -G "$API/link" \
+  --data-urlencode "email=triad1@demo.local" \
+  --data-urlencode "url=http://min.example/one" \
+  --data-urlencode "ip=10.0.0.10"
+
+# KS2: shared URL (3 Email -> 1 URL)
+curl -G "$API/link" \
+  --data-urlencode "email=camp1@demo.local" \
+  --data-urlencode "url=http://campaign.example/login" \
+  --data-urlencode "ip=10.0.0.21"
+curl -G "$API/link" \
+  --data-urlencode "email=camp2@demo.local" \
+  --data-urlencode "url=http://campaign.example/login" \
+  --data-urlencode "ip=10.0.0.22"
+curl -G "$API/link" \
+  --data-urlencode "email=camp3@demo.local" \
+  --data-urlencode "url=http://campaign.example/login" \
+  --data-urlencode "ip=10.0.0.23"
+
+# KS3: shared IP (3 Email -> 1 IP)
+curl -G "$API/link" \
+  --data-urlencode "email=infra1@demo.local" \
+  --data-urlencode "url=http://infra.example/a" \
+  --data-urlencode "ip=10.0.0.30"
+curl -G "$API/link" \
+  --data-urlencode "email=infra2@demo.local" \
+  --data-urlencode "url=http://infra.example/b" \
+  --data-urlencode "ip=10.0.0.30"
+curl -G "$API/link" \
+  --data-urlencode "email=infra3@demo.local" \
+  --data-urlencode "url=http://infra.example/c" \
+  --data-urlencode "ip=10.0.0.30"
+
+# KS4: thiếu triad (Email + URL, không có IP)
+curl -G "$API/link-partial" \
+  --data-urlencode "email=orphan1@demo.local" \
+  --data-urlencode "url=http://orphan.example/only"
+
+# Chạy analyze để cập nhật riskScore + verdict cho UI
+curl "$API/analyze"
+```
+
+**B) Dọn dữ liệu để seed lại (không cần truy cập Neo4j Browser)**
+
+Trong hệ thống có endpoint xóa theo `id`:
+
+```bash
+BASE="http://localhost:8080"
+API="$BASE/api/graph"
+
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:triad1@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=URL:http://min.example/one"
+curl -X DELETE -G "$API/node" --data-urlencode "id=IPAddress:10.0.0.10"
+
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:camp1@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:camp2@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:camp3@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=URL:http://campaign.example/login"
+curl -X DELETE -G "$API/node" --data-urlencode "id=IPAddress:10.0.0.21"
+curl -X DELETE -G "$API/node" --data-urlencode "id=IPAddress:10.0.0.22"
+curl -X DELETE -G "$API/node" --data-urlencode "id=IPAddress:10.0.0.23"
+
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:infra1@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:infra2@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:infra3@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=URL:http://infra.example/a"
+curl -X DELETE -G "$API/node" --data-urlencode "id=URL:http://infra.example/b"
+curl -X DELETE -G "$API/node" --data-urlencode "id=URL:http://infra.example/c"
+curl -X DELETE -G "$API/node" --data-urlencode "id=IPAddress:10.0.0.30"
+
+curl -X DELETE -G "$API/node" --data-urlencode "id=Email:orphan1@demo.local"
+curl -X DELETE -G "$API/node" --data-urlencode "id=URL:http://orphan.example/only"
 ```
