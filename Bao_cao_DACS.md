@@ -562,8 +562,8 @@ Sơ đồ luồng tổng quát:
 
 ```mermaid
 flowchart LR
-  U[User] -->|Nhập email/url/ip| FE[Frontend (D3/Report)]
-  FE -->|/api/graph/link*| BE[Spring Boot API]
+  U["User"] -->|Nhập email, url, ip| FE["Frontend (D3.js + Report)"]
+  FE -->|/api/graph/link (partial)| BE["Spring Boot API"]
   BE -->|Cypher (MERGE/MATCH)| DB[(Neo4j)]
   FE -->|/api/graph/analyze| BE
   FE -->|/api/graph/full| BE
@@ -850,12 +850,12 @@ Kiến trúc 3 tầng:
 ```mermaid
 flowchart LR
   subgraph Client
-    UI[Index/Report (D3.js)]
+    UI["Index + Report (D3.js)"]
   end
 
   subgraph Server
-    API[Spring Boot REST API]
-    SVC[Service: GraphQueryService]
+    API["Spring Boot REST API"]
+    SVC["Service: GraphQueryService"]
   end
 
   DB[(Neo4j)]
@@ -1319,31 +1319,29 @@ Sơ đồ luồng phát hiện pattern (minh họa đúng tinh thần đồ án)
 
 ```mermaid
 flowchart TD
-  A[Ingest dữ liệu: Email / URL / IP] --> B{Đã hình thành đủ tam giác?
-  (Email-URL, Email-IP, URL-IP)}
-  B -- Chưa đủ --> B1[Giữ UNKNOWN
-  (thiếu ngữ cảnh)]
-  B -- Đủ --> C[Trích xuất thống kê lân cận]
+  A["Ingest dữ liệu: Email, URL, IP"] --> B{"Đã hình thành đủ tam giác? (Email-URL, Email-IP, URL-IP)"}
+  B -- "Chưa đủ" --> B1["Giữ UNKNOWN<br/>(thiếu ngữ cảnh)"]
+  B -- "Đủ" --> C["Trích xuất thống kê lân cận"]
 
-  C --> C1[sharedURL: số Email trỏ cùng URL]
-  C --> C2[sharedIP: số Email gửi từ cùng IP]
-  C --> C3[hostedURLs: số URL cùng host trên IP]
+  C --> C1["sharedURL: số Email trỏ cùng URL"]
+  C --> C2["sharedIP: số Email gửi từ cùng IP"]
+  C --> C3["hostedURLs: số URL cùng host trên IP"]
 
-  C1 --> D{Pattern nổi bật?}
+  C1 --> D{"Pattern nổi bật?"}
   C2 --> D
   C3 --> D
 
-  D -- sharedURL ≥ 2 --> P1[Phishing campaign]
-  D -- sharedIP ≥ 2 --> P2[Spam/Botnet infra]
-  D -- hostedURLs ≥ 2 --> P3[Hosting hub]
-  D -- Không --> P0[Chuỗi đơn lẻ]
+  D -- "sharedURL ≥ 2" --> P1["Phishing campaign"]
+  D -- "sharedIP ≥ 2" --> P2["Spam-Botnet infra"]
+  D -- "hostedURLs ≥ 2" --> P3["Hosting hub"]
+  D -- "Không" --> P0["Chuỗi đơn lẻ"]
 
-  P1 --> E[Chấm điểm/đánh nhãn (rule-based)]
+  P1 --> E["Chấm điểm/đánh nhãn (rule-based)"]
   P2 --> E
   P3 --> E
   P0 --> E
 
-  E --> F[Hiển thị: màu node + lý do]
+  E --> F["Hiển thị: màu node + lý do"]
 ```
 
 Điểm nhấn: đồ án ưu tiên “giải thích được” hơn là tối ưu mô hình phân loại.
