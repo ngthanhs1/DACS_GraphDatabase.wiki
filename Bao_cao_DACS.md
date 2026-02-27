@@ -66,12 +66,14 @@
 
 ## LỜI MỞ ĐẦU
 
-Trong thời đại số hóa, dữ liệu ngày càng có tính **liên kết** (relationship) cao: hành vi người dùng, tương tác hệ thống, luồng truy cập, chuỗi sự kiện… thường tạo thành một mạng lưới quan hệ phức tạp. Với các hệ quản trị CSDL quan hệ (RDBMS), việc truy vấn các quan hệ nhiều bước (multi-hop) thường phải dựa vào nhiều phép nối (JOIN) và bảng trung gian, khiến câu truy vấn dài, khó bảo trì và có thể suy giảm hiệu năng khi số bước liên kết tăng.
+Trong thời đại số hóa, dữ liệu ngày càng có tính **liên kết** (relationship) cao: hành vi người dùng, tương tác hệ thống, luồng truy cập, chuỗi sự kiện… thường tạo thành một mạng lưới quan hệ phức tạp. Với các hệ quản trị cơ sở dữ liệu quan hệ (RDBMS), việc truy vấn theo quan hệ nhiều bước (multi-hop) thường phải dựa vào nhiều phép nối (JOIN) và bảng trung gian, khiến câu truy vấn dài, khó bảo trì, đồng thời chi phí xử lý có thể tăng mạnh khi số bước liên kết tăng.
 
-Nhận thấy đặc thù của các bài toán như phát hiện gian lận/phishing là “quan hệ là trung tâm”, nhóm chúng em lựa chọn tiếp cận bằng **CSDL đồ thị (Graph Database)**. Trong đồ án này, nhóm xây dựng một hệ thống minh họa dựa trên Neo4j, mô hình hóa và phân tích chuỗi liên kết **Email – URL – IPAddress**. Trên nền đồ thị đó, hệ thống thực hiện:
+Nhận thấy đặc thù của các bài toán như phát hiện gian lận/phishing là “quan hệ là trung tâm”, nhóm chúng em lựa chọn tiếp cận bằng **cơ sở dữ liệu đồ thị (Graph Database)**. Trong đồ án này, nhóm xây dựng một hệ thống minh họa dựa trên Neo4j, mô hình hóa chuỗi liên kết **Email – URL – IPAddress**, và triển khai một pipeline demo end-to-end. Trên nền đồ thị đó, hệ thống thực hiện:
 - Ingest dữ liệu (tạo node/relationship) theo các kịch bản demo.
 - Phân tích rủi ro theo luật (rule-based) để gán điểm `riskScore` và nhãn `verdict`.
 - Trực quan hóa đồ thị bằng D3.js để người dùng quan sát, lọc và xem chi tiết.
+
+Điểm nhấn của đồ án là cơ chế **triad-gating** (kết luận thận trọng): chỉ khi một thực thể tham gia đủ tam giác Email–URL–IP thì mới kết luận rõ ràng; nếu thiếu ngữ cảnh thì trả `UNKNOWN` để tránh suy diễn từ dữ liệu rời rạc.
 
 Mục tiêu của đồ án:
 1) Tìm hiểu cơ sở lý thuyết về đồ thị, Graph Database và Neo4j/Cypher.
@@ -83,6 +85,7 @@ Phạm vi và giả định:
 - Hệ thống là **demo học tập**, tập trung vào mô hình hóa và truy vấn pattern trên đồ thị; không nhằm thay thế hệ thống phát hiện gian lận thực tế.
 - Thuật toán chấm điểm dạng rule-based được thiết kế để trực quan hóa và minh họa (không phải ML).
 - Để tránh kết luận khi thiếu ngữ cảnh, hệ thống áp dụng nguyên tắc **triad-gating**: nếu một Email/URL/IP chưa tham gia đủ tam giác Email–URL–IP thì gán `verdict=UNKNOWN` và `riskScore=0` trong API phân tích tổng quan.
+- Trong báo cáo, cần phân biệt: `riskScore` **lưu trên node** (được cập nhật bởi `/api/graph/analyze`, thang 0–100) và `riskScore` **trong nhóm `/api/graph/analysis/*`** (điểm thống kê theo số liên kết, phục vụ giải thích/diễn giải).
 
 Bố cục báo cáo gồm 7 chương theo yêu cầu: (1) Cơ sở lý thuyết, (2) Phân tích bài toán minh họa, (3) Phân tích hệ thống, (4) Thiết kế hệ thống, (5) Xây dựng và cài đặt, (6) Phân tích và đánh giá, (7) Thực nghiệm hệ thống. Phần kết luận tổng hợp kết quả đạt được và hướng phát triển.
 
@@ -95,6 +98,11 @@ Bố cục báo cáo gồm 7 chương theo yêu cầu: (1) Cơ sở lý thuyết
 #### 1.1.1 Khái niệm đồ thị
 
 Trong toán học và khoa học máy tính, **đồ thị (Graph)** là cấu trúc dùng để mô hình hóa các đối tượng và mối quan hệ giữa chúng. Đồ thị xuất hiện trong nhiều lĩnh vực: mạng máy tính (kết nối thiết bị), mạng xã hội (quan hệ bạn bè), bài toán tìm đường (Dijkstra), và trong cơ sở dữ liệu (biểu diễn dữ liệu liên kết).
+
+Trong ngữ cảnh cơ sở dữ liệu, có thể hiểu trực quan:
+- **Node** tương ứng với “thực thể” (entity) cần lưu.
+- **Edge/Relationship** tương ứng với “mối quan hệ” (relationship) giữa các thực thể.
+- Truy vấn thường là “tìm pattern” hoặc “truy vết đường đi” thay vì chỉ lọc theo thuộc tính.
 
 Một đồ thị thường được biểu diễn dưới dạng:
 
@@ -240,6 +248,8 @@ Khác với RDBMS, graph database lưu trữ quan hệ như một cấu trúc li
 Hạn chế:
 - Không phải lúc nào cũng tối ưu cho các truy vấn tổng hợp thuần bảng (aggregate đơn giản) hay các workload OLTP truyền thống.
 
+Vì vậy, cách tiếp cận phù hợp trong đồ án là: dùng Graph DB để minh họa và khai thác quan hệ/pattern; các thống kê/report ở mức demo có thể làm trên dữ liệu graph trả ra từ API.
+
 #### 1.2.5 Graph Database và yêu cầu bài toán “quan hệ là trung tâm”
 
 Đối với bài toán gian lận/phishing, giá trị thường không nằm ở thuộc tính đơn lẻ của một thực thể (một email “lạ”), mà nằm ở:
@@ -277,7 +287,12 @@ Trong phạm vi đồ án, việc dùng `MERGE` + quy ước `id` đã giúp h�
 
 #### 1.3.1 Giới thiệu Neo4j
 
-Neo4j là hệ quản trị cơ sở dữ liệu đồ thị phổ biến, hỗ trợ mô hình Property Graph và cung cấp ngôn ngữ truy vấn Cypher. Neo4j tối ưu hóa việc duyệt cạnh (traversal) và hỗ trợ giao dịch ACID.
+Neo4j là hệ quản trị cơ sở dữ liệu đồ thị phổ biến, hỗ trợ mô hình Property Graph và cung cấp ngôn ngữ truy vấn Cypher. Neo4j tối ưu hóa việc duyệt cạnh (traversal) và hỗ trợ giao dịch theo mô hình ACID, phù hợp cho các bài toán mà quan hệ giữa thực thể đóng vai trò trung tâm.
+
+Trong đồ án, backend Spring Boot kết nối Neo4j thông qua driver (Bolt) và gửi truy vấn Cypher để:
+- Ingest dữ liệu bằng `MERGE`.
+- Truy vấn thống kê phục vụ phân tích.
+- Cập nhật thuộc tính `riskScore`, `verdict`, và (tùy chọn) `layoutX/layoutY`.
 
 Trong Neo4j, dữ liệu được tổ chức theo:
 - **Label** cho node (ví dụ `Email`, `URL`, `IPAddress`).
@@ -931,6 +946,11 @@ flowchart LR
 | `SENT_FROM` | Email → IPAddress | Email gửi từ IP |
 | `HOSTED_BY` | URL → IPAddress | URL host trên IP |
 
+**Ghi chú về ý nghĩa `riskScore` trong hệ thống**
+
+- `riskScore` **lưu trên node** (node property) được cập nhật bởi `GET /api/graph/analyze` theo luật chấm điểm và **thang 0–100** (có triad-gating).
+- Nhóm API `GET /api/graph/analysis/*` trả về một trường `riskScore` khác: đây là **điểm thống kê** (ví dụ tổng số liên kết hoặc số thực thể liên quan) dùng để phân loại `riskLevel` và sinh `indicators`. Trường này **không thay thế** `riskScore` đã lưu trên node.
+
 ### 4.3 Thiết kế thuật toán phân tích rủi ro (rule-based)
 
 #### 4.3.1 Nguyên tắc chấm điểm
@@ -1052,17 +1072,18 @@ Bảng tổng hợp endpoint chính (rút gọn):
 | `/api/graph/health` | GET | Kiểm tra kết nối + thống kê | counts Email/URL/IP/relationships |
 | `/api/graph/link` | GET/POST | Ingest đủ 3 trường | Tạo triad Email–URL–IP |
 | `/api/graph/link-partial` | GET | Ingest từng phần 1–3 trường | Tạo node/relationship theo cặp |
-| `/api/graph/analyze` | GET | Phân tích tổng quan (triad-gating) | SET `riskScore`, `verdict` |
+| `/api/graph/analyze` | GET | Phân tích tổng quan (triad-gating) | Cập nhật `riskScore`/`verdict` cho Email/URL/IP; response trả danh sách kết quả Email `{email, score, verdict, hasTriad}` |
 | `/api/graph/full` | GET | Lấy graph cho D3 | `nodes[]`, `links[]` |
 | `/api/graph/layout/save` | POST | Lưu vị trí kéo thả | SET `layoutX/layoutY` |
 | `/api/graph/node?id=...` | DELETE | Xóa node | DETACH DELETE |
-| `/api/graph/analysis/email-risk` | GET | Phân tích chi tiết Email | riskLevel, indicators |
-| `/api/graph/analysis/url-risk` | GET | Phân tích chi tiết URL | riskLevel, indicators |
-| `/api/graph/analysis/ip-risk` | GET | Phân tích chi tiết IP | riskLevel, indicators |
+| `/api/graph/analysis/email-risk` | GET | Phân tích chi tiết Email | `riskScore`, `riskLevel`, `verdict` (VI), `indicators` |
+| `/api/graph/analysis/url-risk` | GET | Phân tích chi tiết URL | `riskScore`, `riskLevel`, `verdict` (VI), `indicators` |
+| `/api/graph/analysis/ip-risk` | GET | Phân tích chi tiết IP | `riskScore`, `riskLevel`, `verdict` (VI), `indicators` |
 
 Ghi chú quan trọng:
 - `/api/graph/analyze` trả về `verdict` theo bộ nhãn SAFE/SUSPICIOUS/FRAUD/UNKNOWN.
-- Nhóm `/api/graph/analysis/*` trả về verdict tiếng Việt (GIAN LẬN/ĐÁNG NGHI NGỜ/AN TOÀN) và các `indicators` để giải thích.
+- Nhóm `/api/graph/analyze` áp dụng triad-gating và cập nhật property trực tiếp lên node (phục vụ UI tô màu).
+- Nhóm `/api/graph/analysis/*` trả về verdict tiếng Việt (GIAN LẬN/ĐÁNG NGHI NGỜ/AN TOÀN), `riskLevel`, `indicators` (và `riskScore` theo thống kê) để phục vụ giải thích; nhóm này không nhằm thay thế quy ước verdict của `/api/graph/analyze`.
 
 ---
 
