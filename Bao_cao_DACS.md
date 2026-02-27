@@ -562,11 +562,11 @@ Sơ đồ luồng tổng quát:
 
 ```mermaid
 flowchart LR
-  U["User"] -->|Nhập email, url, ip| FE["Frontend (D3.js + Report)"]
-  FE -->|/api/graph/link (partial)| BE["Spring Boot API"]
-  BE -->|Cypher (MERGE/MATCH)| DB[(Neo4j)]
-  FE -->|/api/graph/analyze| BE
-  FE -->|/api/graph/full| BE
+  U[User] -->|Nhap du lieu| FE[Frontend]
+  FE -->|link or linkPartial| BE[Backend API]
+  BE -->|Cypher MERGE MATCH| DB[(Neo4j)]
+  FE -->|analyze| BE
+  FE -->|fullGraph| BE
 ```
 
 **Nguyên tắc quan trọng (khớp code)**:
