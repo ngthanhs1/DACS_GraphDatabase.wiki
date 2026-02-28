@@ -52,10 +52,12 @@
 - Hình 4.1: Kiến trúc 3 tầng
 - Hình 6.1: Pattern detection flow
 - Hình 7.1: Screenshot UI graph (trước analyze)
-- Hình 7.2: Screenshot UI graph (sau analyze)
+- Hình 7.2: Minh họa dữ liệu demo sau ingest (trước analyze)
 - Hình 7.3: Screenshot report
 - Hình 7.4: Minh họa cụm shared URL/shared IP (sau analyze)
 - Hình 7.5: Screenshot Neo4j Browser (MATCH triad)
+- Hình 7.6: Screenshot UI filter + panel chi tiết node
+- Hình 7.7: Screenshot thao tác lưu layout (và reload giữ bố cục)
 
 **Danh mục bảng (đề xuất)**
 - Bảng 4.1: Data Dictionary (thuộc tính node)
@@ -1411,7 +1413,7 @@ Mặc dù hệ thống là demo, vẫn có các điểm cần chú ý về an to
 
 ## CHƯƠNG 7: THỰC NGHIỆM HỆ THỐNG
 
-### 7.A Mục tiêu và phạm vi thực nghiệm
+### 7.1 Mục tiêu và phạm vi thực nghiệm
 
 Trong đồ án này, “thực nghiệm hệ thống” được hiểu theo nghĩa **thực nghiệm demo/kiểm chứng** (proof-of-concept), tập trung xác nhận:
 
@@ -1430,7 +1432,7 @@ Phạm vi và giả định:
 - Dữ liệu demo do nhóm tự tạo, mang tính minh họa (không đại diện tập dữ liệu thực tế).
 - Mục tiêu không phải benchmark hiệu năng tuyệt đối, mà là quan sát phản hồi API và độ ổn định khi tăng dữ liệu.
 
-### 7.B Thước đo/tiêu chí ghi nhận (gợi ý trình bày trong Word)
+### 7.2 Thước đo/tiêu chí ghi nhận (gợi ý trình bày trong Word)
 
 Nhóm có thể ghi nhận các tiêu chí sau (định tính + định lượng):
 
@@ -1441,7 +1443,7 @@ Nhóm có thể ghi nhận các tiêu chí sau (định tính + định lượng
 
 > Gợi ý: đo thời gian phản hồi bằng `curl -w "%{time_total}"` hoặc dùng DevTools Network khi mở UI.
 
-### 7.0 Chuẩn bị môi trường
+### 7.3 Chuẩn bị môi trường
 
 1) Cấu hình biến môi trường Neo4j (tham khảo Chương 5).
 2) Chạy ứng dụng Spring Boot.
@@ -1455,9 +1457,7 @@ Kỳ vọng:
 - HTTP 200
 - JSON có trường `status` thể hiện kết nối Neo4j thành công.
 
-> **Hình 7.1 (screenshot)**: Kết quả gọi `/api/graph/health` từ terminal hoặc Postman.
-
-### 7.1 Tạo dữ liệu demo
+### 7.4 Tạo dữ liệu demo
 
 Mục tiêu của bước này là tạo các cấu trúc đặc trưng:
 - 01 triad tối thiểu (Email–URL–IP)
@@ -1465,12 +1465,20 @@ Mục tiêu của bước này là tạo các cấu trúc đặc trưng:
 - 01 hạ tầng shared IP (nhiều Email → 01 IP)
 - 01 tình huống thiếu triad (để minh họa UNKNOWN)
 
-> **Hình 7.2 (screenshot)**: UI graph sau khi ingest (chưa analyze).
+> **Hình 7.2 (minh họa)**: Dữ liệu demo sau ingest (KS1–KS4), trước khi analyze. Nhóm có thể thay ảnh minh họa bằng screenshot UI thật khi hoàn thiện báo cáo.
 
-#### 7.1.1 Kịch bản 1: Tạo một triad tối thiểu
+![Hình 7.2: Minh họa dữ liệu demo sau ingest (trước analyze)](assets/hinh-7-2.svg)
+
+#### 7.4.1 Kịch bản 1: Tạo một triad tối thiểu
 
 ```bash
-curl "http://localhost:8080/api/graph/link?email=scam@test.com&url=http://fake-bank.com&ip=192.168.1.10"
+BASE="http://localhost:8080"
+API="$BASE/api/graph"
+
+curl -G "$API/link" \
+  --data-urlencode "email=triad1@demo.local" \
+  --data-urlencode "url=http://min.example/one" \
+  --data-urlencode "ip=10.0.0.10"
 ```
 
 Kỳ vọng:
@@ -1479,50 +1487,81 @@ Kỳ vọng:
 Đối chiếu bằng Cypher (minh họa):
 
 ```cypher
-MATCH (e:Email {value:"scam@test.com"})-[r1:CONTAINS_LINK]->(u:URL)
+MATCH (e:Email {value:"triad1@demo.local"})-[r1:CONTAINS_LINK]->(u:URL)
 MATCH (e)-[r2:SENT_FROM]->(i:IPAddress)
 MATCH (u)-[r3:HOSTED_BY]->(i)
 RETURN e,u,i,r1,r2,r3;
 ```
 
-> **Hình 7.3 (screenshot)**: Neo4j Browser trả về tam giác Email–URL–IP.
-
-#### 7.1.2 Kịch bản 2: Tạo shared URL (campaign)
+#### 7.4.2 Kịch bản 2: Tạo shared URL (campaign)
 
 Tạo shared URL:
 
 ```bash
-curl "http://localhost:8080/api/graph/link?email=scam2@test.com&url=http://fake-bank.com&ip=192.168.1.11"
+BASE="http://localhost:8080"
+API="$BASE/api/graph"
+
+curl -G "$API/link" \
+  --data-urlencode "email=camp1@demo.local" \
+  --data-urlencode "url=http://campaign.example/login" \
+  --data-urlencode "ip=10.0.0.21"
+curl -G "$API/link" \
+  --data-urlencode "email=camp2@demo.local" \
+  --data-urlencode "url=http://campaign.example/login" \
+  --data-urlencode "ip=10.0.0.22"
+curl -G "$API/link" \
+  --data-urlencode "email=camp3@demo.local" \
+  --data-urlencode "url=http://campaign.example/login" \
+  --data-urlencode "ip=10.0.0.23"
 ```
 
 Kỳ vọng:
-- URL `http://fake-bank.com` được nhiều Email trỏ tới.
+- URL `http://campaign.example/login` được nhiều Email trỏ tới.
 - Sau khi analyze, URL/Email có thể tăng điểm theo rule shared URL.
 
 Gợi ý tạo thêm 1–2 Email nữa để thấy rõ hiệu ứng (tùy thời gian demo).
 
-#### 7.1.3 Kịch bản 3: Tạo shared IP (hạ tầng gửi)
+#### 7.4.3 Kịch bản 3: Tạo shared IP (hạ tầng gửi)
 
 ```bash
-curl "http://localhost:8080/api/graph/link?email=spam3@test.com&url=http://other-site.com&ip=192.168.1.10"
+BASE="http://localhost:8080"
+API="$BASE/api/graph"
+
+curl -G "$API/link" \
+  --data-urlencode "email=infra1@demo.local" \
+  --data-urlencode "url=http://infra.example/a" \
+  --data-urlencode "ip=10.0.0.30"
+curl -G "$API/link" \
+  --data-urlencode "email=infra2@demo.local" \
+  --data-urlencode "url=http://infra.example/b" \
+  --data-urlencode "ip=10.0.0.30"
+curl -G "$API/link" \
+  --data-urlencode "email=infra3@demo.local" \
+  --data-urlencode "url=http://infra.example/c" \
+  --data-urlencode "ip=10.0.0.30"
 ```
 
 Kỳ vọng:
-- IP `192.168.1.10` được nhiều Email `SENT_FROM`.
+- IP `10.0.0.30` được nhiều Email `SENT_FROM`.
 
 Đối chiếu nhanh bằng Cypher:
 
 ```cypher
-MATCH (i:IPAddress {value:"192.168.1.10"})<-[:SENT_FROM]-(e:Email)
+MATCH (i:IPAddress {value:"10.0.0.30"})<-[:SENT_FROM]-(e:Email)
 RETURN i.value, collect(e.value) AS emails, count(DISTINCT e) AS n;
 ```
 
-#### 7.1.4 Kịch bản 4: Nhập dữ liệu thiếu triad (để thấy UNKNOWN)
+#### 7.4.4 Kịch bản 4: Nhập dữ liệu thiếu triad (để thấy UNKNOWN)
 
 Chỉ tạo node/quan hệ từng phần:
 
 ```bash
-curl "http://localhost:8080/api/graph/link-partial?email=orphan@test.com&url=http://lonely.com"
+BASE="http://localhost:8080"
+API="$BASE/api/graph"
+
+curl -G "$API/link-partial" \
+  --data-urlencode "email=orphan1@demo.local" \
+  --data-urlencode "url=http://orphan.example/only"
 ```
 
 Kỳ vọng:
@@ -1532,7 +1571,7 @@ Giải thích:
 - Đây là chủ đích thiết kế để tránh “kết luận khi thiếu ngữ cảnh”.
 - Trên UI, node thiếu triad vẫn tồn tại trong graph nhưng không bị gán nhãn đáng nghi.
 
-### 7.2 Chạy phân tích
+### 7.5 Chạy phân tích
 
 ```bash
 curl http://localhost:8080/api/graph/analyze
@@ -1546,8 +1585,8 @@ Ví dụ kết quả (minh họa):
 
 ```json
 [
-  {"email":"Email:scam@test.com","score":60,"verdict":"FRAUD","hasTriad":true},
-  {"email":"Email:orphan@test.com","score":0,"verdict":"UNKNOWN","hasTriad":false}
+  {"email":"Email:triad1@demo.local","score":60,"verdict":"FRAUD","hasTriad":true},
+  {"email":"Email:orphan1@demo.local","score":0,"verdict":"UNKNOWN","hasTriad":false}
 ]
 ```
 
@@ -1559,7 +1598,9 @@ curl http://localhost:8080/api/graph/analysis/url-risk
 curl http://localhost:8080/api/graph/analysis/ip-risk
 ```
 
-### 7.3 Kết quả trực quan hóa
+### 7.6 Demo giao diện và report
+
+#### 7.6.1 Kết quả trực quan hóa
 
 - Mở `http://localhost:8080/` xem graph.
 - Mở `http://localhost:8080/report.html` xem report.
@@ -1571,7 +1612,7 @@ Kịch bản quan sát trên UI (gợi ý trình bày):
 
 > **Hình 7.4 (minh họa)**: Minh họa cụm shared URL/shared IP sau analyze (phục vụ chèn hình vào Word). Nếu nhóm có screenshot UI thật, có thể thay ảnh minh họa này bằng screenshot.
 
-![Hình 7.4: Minh họa cụm shared URL/shared IP (sau analyze)](assets/hinh-7-4.png)
+![Hình 7.4: Minh họa cụm shared URL/shared IP (sau analyze)](assets/hinh-7-4.svg)
 
 Nếu cần đối chiếu dữ liệu thô mà UI đang dùng:
 
@@ -1579,14 +1620,45 @@ Nếu cần đối chiếu dữ liệu thô mà UI đang dùng:
 curl http://localhost:8080/api/graph/full
 ```
 
-#### 7.3.1 Thử lưu layout
+#### 7.6.2 Demo giao diện (UI walkthrough – 2 đến 3 phút)
+
+Mục tiêu của phần này là trình bày rõ **người dùng thao tác gì trên giao diện** và **vì sao giao diện chứng minh được giá trị của Graph DB**.
+
+**Bước 1: Mở giao diện đồ thị**
+- Mở trang chính: `http://localhost:8080/`.
+- Kỳ vọng: thấy các node/edge theo dữ liệu đã ingest.
+
+> Gợi ý chụp ảnh: tổng quan đồ thị trước analyze (Hình 7.1).
+
+**Bước 2: Chạy analyze và quan sát node đổi màu/nhóm theo verdict**
+- Gọi API: `GET /api/graph/analyze` (terminal/Postman) rồi reload trang.
+- Kỳ vọng: các node đủ triad được gán `riskScore` và `verdict` (SAFE/SUSPICIOUS/FRAUD); node thiếu triad giữ `UNKNOWN`.
+
+**Bước 3: Dùng filter để “khoanh vùng” các cụm đáng nghi**
+- Trên UI, bật/tắt filter theo loại node (Email/URL/IP) và theo verdict.
+- Mục tiêu thuyết trình: chỉ ra nhanh cụm **shared URL** (nhiều Email → 1 URL) và cụm **shared IP** (nhiều Email → 1 IP).
+
+> Gợi ý chụp ảnh: giao diện đang lọc + nhìn rõ một cụm pattern (Hình 7.6).
+
+**Bước 4: Click node để xem chi tiết/giải thích**
+- Click vào node URL trong kịch bản shared URL.
+- Click vào node IP trong kịch bản shared IP.
+- Kỳ vọng: panel hiển thị `id`, `type`, `riskScore`, `verdict` và quan hệ liên quan (để giải thích “vì sao đáng nghi”).
+
+**Bước 5: Mở trang report**
+- Mở: `http://localhost:8080/report.html`.
+- Kỳ vọng: report tổng hợp giúp thuyết trình nhanh (có thể dùng khi chụp màn hình/bổ sung minh chứng).
+
+> Gợi ý chụp ảnh: trang report (Hình 7.3).
+
+#### 7.6.3 Thử lưu layout
 
 Sau khi kéo thả node trên UI, gọi API lưu layout (minh họa):
 
 ```bash
 curl -X POST http://localhost:8080/api/graph/layout/save \
   -H 'Content-Type: application/json' \
-  -d '[{"id":"Email:scam@test.com","x":120.5,"y":340.2}]'
+  -d '[{"id":"Email:triad1@demo.local","x":120.5,"y":340.2}]'
 ```
 
 Kỳ vọng: response dạng `{"status":"ok","saved":1}`.
@@ -1595,7 +1667,14 @@ Ghi chú:
 - Mục đích của lưu layout là giúp demo ổn định (node không bị “nhảy” vị trí giữa các lần mở).
 - Layout chỉ là thuộc tính hiển thị, không ảnh hưởng logic chấm điểm.
 
-### 7.4 Đánh giá kết quả
+#### 7.6.4 Checklist ảnh UI cần chụp (để điền Bảng 7.1)
+
+- **Hình 7.1**: UI graph ngay sau ingest (chưa analyze hoặc trước khi refresh/analyze).
+- **Hình 7.3**: Trang `report.html` (có bảng/summary).
+- **Hình 7.6**: UI đang bật filter + mở panel chi tiết của một node (URL hoặc IP) để thấy lý do/pattern.
+- **Hình 7.7**: Kéo thả node → bấm lưu layout (hoặc gọi API lưu) → reload trang và bố cục được giữ.
+
+### 7.7 Đánh giá kết quả
 
 - Xác minh node đủ triad được gán verdict.
 - Node thiếu triad giữ UNKNOWN.
@@ -1621,19 +1700,19 @@ Gợi ý cách thuyết trình dựa trên thực nghiệm:
 - Tạo 2–3 Email cùng URL để minh họa shared URL (campaign) và thấy điểm tăng.
 - Tạo 2–3 Email cùng IP để minh họa shared IP (hạ tầng gửi).
 
-### 7.5 Bảng kết quả thực nghiệm theo kịch bản (mẫu điền)
+### 7.8 Bảng kết quả thực nghiệm theo kịch bản (mẫu điền)
 
 > Bảng 7.1 (điền trong Word): Nhóm có thể copy bảng dưới sang Word và điền cột “Quan sát thực tế”.
 
 | Mã kịch bản | Mô tả | API thực hiện | Kỳ vọng | Quan sát thực tế | Minh chứng (Hình) |
 |---|---|---|---|---|---|
-| KS1 | Triad tối thiểu | `GET /api/graph/link` | Tạo 3 node + 3 cạnh tạo tam giác | ... | Hình 7.3 |
+| KS1 | Triad tối thiểu | `GET /api/graph/link` | Tạo 3 node + 3 cạnh tạo tam giác | ... | Hình 7.5 |
 | KS2 | Shared URL | `GET /api/graph/link` | 2–3 Email cùng 1 URL, score tăng | ... | Hình 7.4 |
 | KS3 | Shared IP | `GET /api/graph/link` | 2–3 Email cùng 1 IP, score tăng | ... | Hình 7.4 |
 | KS4 | Thiếu triad | `GET /api/graph/link-partial` | `UNKNOWN`, `score=0` | ... | Hình 7.2 |
-| KS5 | Lưu layout | `POST /api/graph/layout/save` | Lưu vị trí node, reload vẫn giữ | ... | Hình 7.4 |
+| KS5 | Lưu layout | `POST /api/graph/layout/save` | Lưu vị trí node, reload vẫn giữ | ... | Hình 7.7 |
 
-### 7.6 Quy trình ghi nhận và tái lập (reproducibility)
+### 7.9 Quy trình ghi nhận và tái lập (reproducibility)
 
 Để báo cáo có tính “tái lập”, nhóm có thể dùng quy trình sau:
 
@@ -1643,7 +1722,7 @@ Gợi ý cách thuyết trình dựa trên thực nghiệm:
 4) Chạy `/api/graph/analyze` và lưu JSON kết quả.
 5) Chụp screenshot UI và Neo4j Browser theo danh mục hình.
 
-### 7.7 Lỗi thường gặp khi chạy demo (và cách xử lý)
+### 7.10 Lỗi thường gặp khi chạy demo (và cách xử lý)
 
 1) **Kết nối Neo4j thất bại**
 - Dấu hiệu: `/api/graph/health` trả lỗi hoặc status không connected.
