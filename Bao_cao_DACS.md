@@ -699,55 +699,101 @@ flowchart TB
 
 #### 3.3.1 UC1 – Thêm dữ liệu vào Graph
 
-**Mục tiêu**: tạo node/relationship trong Neo4j.
-
-**Luồng chính**:
-- Cách 1: gọi `/api/graph/link` với đủ `email,url,ip`.
-- Cách 2: gọi `/api/graph/link-partial` với 1–3 tham số.
-
-**Kết quả**:
-- Node/relationship được tạo bằng `MERGE`.
+| Thuộc tính | Mô tả |
+|---|---|
+| Tên và mã Use Case | UC1 – Thêm dữ liệu vào Graph |
+| Mô tả | Tạo node và relationship trong Neo4j từ dữ liệu đầu vào. Hệ thống sử dụng Cypher `MERGE` nên gọi lặp với cùng dữ liệu sẽ không tạo trùng node/relationship. |
+| Tác nhân chính | Người dùng (UI) hoặc API caller (curl/Postman). |
+| Tiền điều kiện | Neo4j đang hoạt động; backend Spring Boot đang chạy (kiểm tra nhanh qua `GET /api/graph/health`). |
+| Hậu điều kiện | Dữ liệu được ghi vào Neo4j dưới dạng node (`Email/URL/IPAddress`) và relationship tương ứng. |
+| Input | Các tham số query (string):<br>- `email`: có thể có/không tùy endpoint<br>- `url`: có thể có/không tùy endpoint<br>- `ip`: có thể có/không tùy endpoint |
+| API sử dụng | - `GET/POST /api/graph/link?email=...&url=...&ip=...` (bắt buộc đủ 3 tham số).<br>- `GET /api/graph/link-partial?email=...&url=...&ip=...` (tùy chọn 1–3 tham số). |
+| Output | - Với `/link`: trả chuỗi xác nhận dạng `Graph linked OK: <email> → <url> → <ip>` (HTTP 200).<br>- Với `/link-partial`: trả JSON, ví dụ:<br>&nbsp;&nbsp;• đủ 3 tham số → `{status:"ok", nodes:[...], relationships:[...]}`<br>&nbsp;&nbsp;• nhập thiếu → `{status:"ok_partial", nodes:[...], relationships:[...], message:"..."}`<br>&nbsp;&nbsp;• không nhập gì → `{status:"no_input", message:"Nhập ít nhất 1 trong 3: email/url/ip"}` |
+| Luồng chính | 1) Client chọn endpoint phù hợp:<br>&nbsp;&nbsp;• Nếu đã có đủ `email,url,ip` → gọi `/api/graph/link` (GET hoặc POST).<br>&nbsp;&nbsp;• Nếu có thể thiếu trường → gọi `/api/graph/link-partial` (GET).<br>2) Backend nhận tham số và chuẩn hóa (trim).<br>3) Backend chạy Cypher `MERGE` để tạo node (Email/URL/IPAddress) và tạo relationship theo dữ liệu có sẵn:<br>&nbsp;&nbsp;• `Email-[:CONTAINS_LINK]->URL` (khi có Email+URL)<br>&nbsp;&nbsp;• `Email-[:SENT_FROM]->IPAddress` (khi có Email+IP)<br>&nbsp;&nbsp;• `URL-[:HOSTED_BY]->IPAddress` (khi có URL+IP)<br>4) Backend trả response theo endpoint. |
+| Luồng phụ / kiểm tra hợp lệ | A1) Gọi `/link` nhưng thiếu tham số bắt buộc → Spring trả HTTP 400 (thiếu `@RequestParam`).<br>A2) Gọi `/link-partial` với 1–2 tham số → vẫn tạo dữ liệu một phần và trả `status=ok_partial`.<br>A3) Gọi `/link-partial` không có tham số nào → trả `status=no_input`. |
+| Kết quả mong đợi | Dữ liệu không trùng lặp (nhờ `MERGE`); graph sau ingest có thể được xem trên UI thông qua UC3. |
+| Ghi chú | `riskScore/verdict` chưa phản ánh ngay sau ingest; cần UC2 (`/api/graph/analyze`) để cập nhật điểm/kết luận. |
 
 #### 3.3.2 UC2 – Chạy phân tích rủi ro
 
-**Mục tiêu**: tính `riskScore` và `verdict`, cập nhật ngược vào Neo4j.
-
-**Luồng chính**:
-- Gọi `GET /api/graph/analyze`.
-
-**Kết quả**:
-- Node đủ triad được gán SAFE/SUSPICIOUS/FRAUD.
-- Node chưa đủ triad giữ UNKNOWN.
+| Thuộc tính | Mô tả |
+|---|---|
+| Tên và mã Use Case | UC2 – Chạy phân tích rủi ro |
+| Mô tả | Chạy chấm điểm rủi ro theo rule + triad-gating và cập nhật thuộc tính `riskScore`/`verdict` lên **cả 3 loại node**: Email, URL, IPAddress. |
+| Tác nhân chính | Người dùng (curl/Postman) hoặc frontend (UI/report gọi tự động khi tải trang). |
+| Tiền điều kiện | Graph đã có dữ liệu; Neo4j kết nối OK. |
+| Input | Không có body; chỉ gọi `GET /api/graph/analyze`. |
+| API sử dụng | - `GET /api/graph/analyze` (chấm điểm + cập nhật property).<br>- (Tùy chọn, xem chi tiết) `GET /api/graph/analysis/email-risk`, `.../url-risk`, `.../ip-risk` (trả bảng phân tích/indicator để tham khảo). |
+| Output | Trả JSON list (kết quả cho Email), mỗi phần tử gồm: `email` (id), `score`, `verdict`, `hasTriad`. |
+| Luồng chính | 1) Client gọi `GET /api/graph/analyze`.<br>2) Backend chấm điểm Email:<br>&nbsp;&nbsp;2.1) Tính `hasTriad` (Email tham gia đủ tam giác Email–URL–IP).<br>&nbsp;&nbsp;2.2) Nếu `hasTriad=false` → gán `score=0`, `verdict=UNKNOWN`.<br>&nbsp;&nbsp;2.3) Nếu `hasTriad=true` → cộng điểm theo rule: có URL (+30), có IP (+20), shared IP (+30), shared URL (+30), tối đa 100.<br>&nbsp;&nbsp;2.4) Gán verdict theo ngưỡng: `SAFE` (0), `SUSPICIOUS` (0<score<60), `FRAUD` (>=60).<br>3) Backend chấm điểm IP và URL (trong cùng request): shared (được nhiều Email sử dụng) → tăng điểm và gán verdict theo ngưỡng; nếu không đủ triad → UNKNOWN.<br>4) Backend `SET` các thuộc tính `riskScore` và `verdict` lên node trong Neo4j và trả danh sách kết quả cho Email. |
+| Luồng phụ | A1) Graph rỗng → trả `[]`.<br>A2) Nếu một Email thiếu 1 cạnh trong triad (Email–URL, Email–IP hoặc URL–IP) → `hasTriad=false` và giữ UNKNOWN. |
+| Kết quả mong đợi | Sau khi chạy xong, mở lại UI/report sẽ thấy node được tô màu theo `verdict` và hiển thị `riskScore` đúng theo rule. |
+| Ghi chú | `/api/graph/analyze` không trả thống kê tổng theo verdict; trang report/UI sẽ tự tổng hợp từ dữ liệu `/api/graph/full`. Với URL/IP, score tối đa theo rule hiện tại thường nhỏ (ví dụ shared cho +30), nên verdict thường rơi vào SAFE/SUSPICIOUS/UNKNOWN. |
 
 #### 3.3.3 UC3 – Xem đồ thị trực quan
 
-**Mục tiêu**: hiển thị graph trên UI.
-
-**Luồng chính**:
-- UI gọi `GET /api/graph/full` lấy `nodes` + `links`.
-- D3 render force-directed graph.
+| Thuộc tính | Mô tả |
+|---|---|
+| Tên và mã Use Case | UC3 – Xem đồ thị trực quan |
+| Mô tả | Hiển thị toàn bộ graph (nodes + links) trên giao diện (D3.js force-directed graph) và cho phép tương tác: zoom/pan, hover/click node, kéo thả node. |
+| Tác nhân chính | Người dùng (end-user). |
+| Tiền điều kiện | Backend đang chạy; graph có dữ liệu (có thể tạo bằng UC1). |
+| Hậu điều kiện | Graph được hiển thị trên UI; node được tô màu theo verdict (nếu đã analyze). |
+| API sử dụng | `GET /api/graph/analyze` → `GET /api/graph/full` → `GET /api/graph/health`. |
+| Luồng chính | 1) User mở trang `http://localhost:8080/` (hoặc bấm Refresh).<br>2) UI gọi `GET /api/graph/analyze` để cập nhật `riskScore/verdict` mới nhất.<br>3) UI gọi `GET /api/graph/full` để lấy `nodes` và `links` cho D3 render.<br>4) UI gọi `GET /api/graph/health` để hiển thị trạng thái Neo4j và counts.<br>5) UI render đồ thị, tô màu theo verdict; bật zoom/pan; cho phép hover/click để xem panel chi tiết. |
+| Luồng phụ | Nếu graph chưa có dữ liệu: UI hiển thị thông điệp hướng dẫn dùng “Seed demo” hoặc “Link” để tạo nhanh. |
+| Kết quả mong đợi | Đồ thị trực quan rõ ràng, dễ quan sát pattern (shared URL/shared IP) sau khi analyze. |
+| Ghi chú | UC3 phụ thuộc dữ liệu từ `/api/graph/full`; verdict/score lấy từ thuộc tính đã được UC2 cập nhật vào Neo4j. |
 
 #### 3.3.4 UC4 – Lọc dữ liệu
 
-**Mục tiêu**: tập trung vào subset theo type/verdict.
-
-**Luồng chính**:
-- Người dùng bật/tắt filter (Email/URL/IP và SAFE/SUSPICIOUS/FRAUD/UNKNOWN).
+| Thuộc tính | Mô tả |
+|---|---|
+| Tên và mã Use Case | UC4 – Lọc dữ liệu |
+| Mô tả | Tập trung vào tập con dữ liệu theo loại node hoặc verdict để nhìn rõ các cụm đáng nghi. |
+| Tác nhân chính | Người dùng. |
+| Tiền điều kiện | Graph đang hiển thị trên UI (UC3 đã tải `nodes/links`). |
+| Hậu điều kiện | UI chỉ hiển thị các node/edge thỏa mãn bộ lọc. |
+| Input | Thao tác bật/tắt filter trên UI:<br>- Theo loại node: Email / URL / IPAddress<br>- Theo verdict: SAFE / SUSPICIOUS / FRAUD / UNKNOWN |
+| API sử dụng | Không có API riêng cho lọc. Dữ liệu lọc lấy từ bộ dữ liệu đã tải bằng `GET /api/graph/full` (UC3). |
+| Output | Đồ thị được render lại theo subset sau lọc (nodes + links liên quan). |
+| Luồng chính | 1) Người dùng bật/tắt các filter: Email/URL/IP và SAFE/SUSPICIOUS/FRAUD/UNKNOWN.<br>2) UI lọc dữ liệu **client-side** (không gọi API mới) và cập nhật lại đồ thị theo subset tương ứng. |
+| Luồng phụ | A1) Bỏ lọc (bật lại tất cả) → hiển thị toàn bộ graph.<br>A2) Sau khi lọc, nếu không còn node thỏa điều kiện → UI hiển thị đồ thị rỗng/không có node (không phát sinh lỗi backend). |
+| Kết quả mong đợi | Người dùng nhanh chóng khoanh vùng nhóm đối tượng cần quan tâm (cụm shared URL/shared IP). |
+| Ghi chú | Trong phiên bản hiện tại, lọc thực hiện hoàn toàn ở frontend, không có endpoint lọc riêng. |
 
 #### 3.3.5 UC5 – Xem chi tiết node
 
-**Mục tiêu**: xem thông tin node và lý do.
-
-**Luồng chính**:
-- Hover/click node → panel hiển thị `id`, `type`, `verdict`, `riskScore` và “reasons” suy ra từ quan hệ.
+| Thuộc tính | Mô tả |
+|---|---|
+| Tên và mã Use Case | UC5 – Xem chi tiết node |
+| Mô tả | Hiển thị thông tin chi tiết node (id/type/verdict/riskScore) và các lý do/quan hệ liên quan để giải thích kết quả phân loại. |
+| Tác nhân chính | Người dùng. |
+| Tiền điều kiện | Graph đang hiển thị; người dùng hover/click vào node. |
+| Hậu điều kiện | Panel chi tiết hiển thị thông tin và “reasons” suy ra từ quan hệ trong graph. |
+| Input | Sự kiện tương tác UI:<br>- Hover node (xem nhanh)<br>- Click node (ghim/giữ panel) |
+| API sử dụng | Mặc định không gọi API mới; dữ liệu chi tiết lấy từ `nodes/links` đã tải từ `GET /api/graph/full` (UC3).<br>(Tùy chọn trong UI) `DELETE /api/graph/node?id=<nodeId>` để xóa node và reload graph. |
+| Output | Panel chi tiết hiển thị: `id`, `type`, `verdict`, `riskScore` và tóm tắt quan hệ liên quan (các link kề). |
+| Luồng chính | 1) Người dùng hover/click node (click để “ghim”).<br>2) UI hiển thị panel chi tiết: `id`, `type`, `verdict`, `riskScore` và thống kê các cạnh (CONTAINS_LINK / SENT_FROM / HOSTED_BY).<br>3) UI suy luận “reasons” từ dữ liệu `nodes/links` (ví dụ: chưa đủ triad → UNKNOWN; URL/IP dùng chung bởi nhiều Email → tăng điểm). |
+| Luồng phụ | A1) Chưa analyze hoặc thiếu triad: panel vẫn hiển thị `UNKNOWN` kèm lý do “chưa đủ triad”.<br>A2) Node không có edge kề (dữ liệu đơn lẻ) → panel vẫn hiển thị thông tin cơ bản, phần quan hệ rỗng. |
+| Kết quả mong đợi | Người dùng hiểu rõ vì sao node được gán verdict/score và node liên kết với các thực thể nào. |
+| Ghi chú | UI có chức năng phụ “xóa node” (nếu bật): gọi `DELETE /api/graph/node?id=<nodeId>` và reload trang. |
 
 #### 3.3.6 UC6 – Lưu layout sau kéo thả
 
-**Mục tiêu**: lưu vị trí node kéo thả.
-
-**Luồng chính**:
-- UI gửi `POST /api/graph/layout/save` với danh sách `{id, x, y}`.
-- Backend lưu `layoutX/layoutY` lên node.
+| Thuộc tính | Mô tả |
+|---|---|
+| Tên và mã Use Case | UC6 – Lưu layout sau kéo thả (tùy chọn) |
+| Mô tả | Lưu vị trí (x,y) của các node sau khi người dùng kéo thả thủ công, để lần sau mở UI bố cục ổn định. |
+| Tác nhân chính | Người dùng. |
+| Tiền điều kiện | Graph đang hiển thị; người dùng đã di chuyển vị trí một số node; nút Save layout được bật (layoutDirty=true). |
+| Hậu điều kiện | Thuộc tính `layoutX/layoutY` được lưu lên node tương ứng trong Neo4j. |
+| Input | JSON array body: `[{id: "<nodeId>", x: <number>, y: <number>}, ...]`. |
+| Output | JSON: `{status: "ok", saved: <n>}` hoặc `{status:"no_input"|"no_valid_rows", saved:0, message:"..."}`. |
+| Luồng chính | 1) Người dùng kéo thả node → UI cập nhật tọa độ và bật trạng thái “cần lưu”.<br>2) Người dùng bấm “Save layout”.<br>3) UI gửi `POST /api/graph/layout/save` với danh sách `{id,x,y}`.<br>4) Backend lọc các dòng hợp lệ (có `id` và `x/y` là số hữu hạn) và cập nhật Neo4j: `SET n.layoutX=row.x, n.layoutY=row.y`.<br>5) Backend trả `status=ok` và `saved=<số node cập nhật>`. |
+| Luồng phụ | A1) Không bấm save → layout không được lưu xuống DB.<br>A2) Body rỗng → trả `status=no_input`.<br>A3) Không có dòng hợp lệ (thiếu id hoặc x/y không phải số) → trả `status=no_valid_rows`. |
+| Kết quả mong đợi | Lần sau mở graph, các node giữ lại bố cục đã lưu (dựa trên `layoutX/layoutY`). |
+| Ghi chú | `saved` có thể nhỏ hơn số dòng gửi lên nếu `id` không match node trong DB hoặc dữ liệu không hợp lệ. |
 
 ### 3.4 Biểu đồ Sequence
 
@@ -780,8 +826,8 @@ sequenceDiagram
   participant SVC as GraphQueryService
   participant DB as Neo4j
 
-  User->>FE: Bấm Analyze
-  FE->>API: GET /api/graph/analyze
+  User->>FE: Mở UI/Report (hoặc bấm Refresh)
+  FE->>API: GET /api/graph/analyze (tự động)
   API->>SVC: analyzeRisk()
   SVC->>DB: MATCH/OPTIONAL MATCH + tính score
   SVC->>DB: SET riskScore, verdict
@@ -804,13 +850,10 @@ flowchart TD
   L -- Không --> A2[Gọi /api/graph/link-partial]
   A1 --> R1[Neo4j MERGE node + relationship]
   A2 --> R1
-  R1 --> V[UI gọi /api/graph/full để vẽ graph]
-  V --> Q{Người dùng bấm Analyze?}
-  Q -- Không --> E([End])
-  Q -- Có --> AN[Gọi /api/graph/analyze]
+  R1 --> AN[Gọi /api/graph/analyze (UI tự động khi load/refresh)]
   AN --> R2[Neo4j SET riskScore + verdict]
-  R2 --> V2[UI refresh graph + report]
-  V2 --> E
+  R2 --> V[UI gọi /api/graph/full để vẽ graph]
+  V --> E([End])
 ```
 
 ### 3.6 Sơ đồ luồng dữ liệu (Data Flow)
