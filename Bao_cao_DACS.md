@@ -1186,19 +1186,52 @@ Controller chính: `GraphController` với nhóm endpoint `/api/graph/*`.
 
 ### 5.1.5 Cấu trúc mã nguồn (tóm tắt)
 
-Trong module chạy demo (`complete/`), các package chính:
-- `Controller/`: các REST controller (GraphController và CRUD theo thực thể)
-- `Service/`: logic truy vấn Neo4j và phân tích (GraphQueryService, …)
-- `Repository/`: repository Spring Data Neo4j cho CRUD
-- `model/`: các lớp node/relationship
-- `validation/`: validation/input checking (phục vụ ingest)
-- `config/`: cấu hình ứng dụng (nếu có)
+### 5.1.5 Cấu trúc mã nguồn (tóm tắt)
 
-Static resources (frontend):
-- `src/main/resources/static/index.html`: trang graph
-- `src/main/resources/static/report.html`: trang report
-- `src/main/resources/static/script.js`, `report.js`: logic D3 + report
-- `src/main/resources/static/style.css`: giao diện
+Trong repo, phiên bản chạy demo nằm trong `complete/`. Cấu trúc quan trọng (khớp code hiện tại):
+
+```text
+complete/
+├── src/main/java/com/example/servingwebcontent/
+│   ├── ServingWebContentApplication.java
+│   ├── Controller/
+│   │   ├── EmailController.java
+│   │   ├── GraphController.java
+│   │   ├── IPAddressController.java
+│   │   └── UrlController.java
+│   ├── Service/
+│   │   ├── EmailService.java
+│   │   ├── GraphQueryService.java
+│   │   ├── IPAddressService.java
+│   │   └── UrlService.java
+│   ├── Repository/
+│   │   ├── EmailRepository.java
+│   │   ├── IPAddressRepository.java
+│   │   └── UrlRepository.java
+│   ├── model/
+│   │   ├── Email.java
+│   │   ├── IPAddress.java
+│   │   └── Url.java
+│   ├── config/
+│   │   └── Neo4jTestConfig.java
+│   └── validation/
+│       └── (thư mục hỗ trợ validation input)
+└── src/main/resources/
+  ├── application.properties
+  └── static/
+    ├── index.html
+    ├── report.html
+    ├── script.js
+    ├── report.js
+    ├── theme.js
+    └── style.css
+```
+
+Ý nghĩa nhanh:
+- `GraphController` + `GraphQueryService`: ingest/analyze/full graph/layout (nhóm `/api/graph/*`).
+- `Email/Url/IPAddress*`: CRUD và mô hình node tương ứng.
+- `static/`: giao diện D3 (graph) và trang report.
+
 
 ### 5.2 Cài đặt Neo4j
 
