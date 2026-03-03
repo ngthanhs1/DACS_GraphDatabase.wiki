@@ -1852,6 +1852,18 @@ Gợi ý cách thuyết trình dựa trên thực nghiệm:
 
 [6] D3.js, “D3: Data-Driven Documents,” truy cập 2026. [Online]. Available: https://d3js.org/
 
+[7] I. Robinson, J. Webber, and E. Eifrem, *Graph Databases: New Opportunities for Connected Data*, 2nd ed. O’Reilly Media, 2015.
+
+[8] Subin1707, “DACSCNTT,” GitHub repository. [Online]. Available: https://github.com/Subin1707/DACSCNTT. [Accessed: 03-Mar-2026].
+
+[9] Neo4j Documentation, “Neo4j Graph Data Science Manual,” truy cập 2026. [Online]. Available: https://neo4j.com/docs/graph-data-science/
+
+[10] OWASP Foundation, “OWASP API Security Top 10,” truy cập 2026. [Online]. Available: https://owasp.org/www-project-api-security/
+
+[11] OWASP Foundation, “OWASP Top 10,” truy cập 2026. [Online]. Available: https://owasp.org/www-project-top-ten/
+
+[12] W. L. Hamilton, *Graph Representation Learning*. Morgan & Claypool Publishers, 2020.
+
 ---
 
 ## PHỤ LỤC
