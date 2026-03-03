@@ -607,6 +607,8 @@ Ghi chú: nhóm `/api/graph/analyze` dùng quy ước `verdict` (SAFE/SUSPICIOUS
 
 Sơ đồ luồng tổng quát:
 
+> **Hình 2.1**: Luồng nghiệp vụ tổng quát (Ingest → Analyze → Trực quan hóa/Report).
+
 ```mermaid
 flowchart LR
   U[User] -->|Nhap du lieu| FE[Frontend]
@@ -619,6 +621,15 @@ flowchart LR
 **Nguyên tắc quan trọng (khớp code)**:
 - Một thực thể được xem là có ngữ cảnh tối thiểu khi tham gia đủ **triad (tam giác Email–URL–IP)**.
 - Nếu chưa đủ triad: hệ thống giữ `verdict=UNKNOWN`, `riskScore=0` để tránh kết luận khi thiếu ngữ cảnh.
+
+**Diễn giải chi tiết cơ chế triad-gating**: Trong đồ án, dữ liệu đầu vào có thể được nhập **không đầy đủ** (ví dụ chỉ có Email+URL hoặc Email+IP khi người dùng đang demo nhanh). Nếu chấm điểm ngay trên dữ liệu rời rạc, hệ thống dễ đưa ra kết luận “đáng nghi” dựa trên một mẩu thông tin chưa đủ bối cảnh. Vì vậy, nhóm áp dụng nguyên tắc “đủ ngữ cảnh tối thiểu” theo **triad**:
+
+- **Triad** được hiểu là chuỗi liên kết khép kín Email–URL–IPAddress, phản ánh một kịch bản hành vi hoàn chỉnh (Email chứa link, Email xuất phát từ IP, và URL được host trên IP đó). Khi triad tồn tại, các rule như shared URL/shared IP/đếm liên kết mới có ý nghĩa hơn để suy luận rủi ro.
+- Nếu **chưa đủ triad**, hệ thống chủ động **không kết luận** (giữ `verdict=UNKNOWN`, `riskScore=0`) để tránh “gán nhãn sai” do thiếu dữ liệu. Điều này cũng giúp demo nhất quán: ingest là bước tạo liên kết, còn verdict/score chỉ có sau khi đủ bối cảnh và chạy analyze.
+- Về luồng API, quy tắc này liên hệ trực tiếp với các endpoint:
+  - `/api/graph/link` tạo đủ 3 cạnh nên thường tạo được triad ngay.
+  - `/api/graph/link-partial` có thể tạo dữ liệu một phần (orphan/partial) nên có thể chưa đủ triad.
+  - `/api/graph/analyze` sẽ kiểm tra điều kiện triad trước khi chấm điểm và cập nhật `riskScore`/`verdict`.
 
 #### 2.4.1 Tiêu chí “đủ ngữ cảnh” (triad)
 
