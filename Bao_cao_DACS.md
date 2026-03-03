@@ -254,13 +254,14 @@ Hạn chế:
 Vì vậy, cách tiếp cận phù hợp trong đồ án là: dùng Graph DB để minh họa và khai thác quan hệ/pattern; các thống kê/report ở mức demo có thể làm trên dữ liệu graph trả ra từ API.
 
 #### 1.2.5 Graph Database và yêu cầu bài toán “quan hệ là trung tâm”
+Đối với bài toán gian lận/phishing, tín hiệu quan trọng thường không nằm ở thuộc tính đơn lẻ của một thực thể (ví dụ chỉ nhìn vào một email “lạ”), mà nằm ở **bối cảnh quan hệ** và **cấu trúc liên kết** của nó trong mạng lưới dữ liệu. Nói cách khác, cần nhìn “đường đi” và “mô-típ” (pattern) giữa các thực thể như **Email – URL – IPAddress** để nhận ra dấu hiệu bất thường.
 
-Đối với bài toán gian lận/phishing, giá trị thường không nằm ở thuộc tính đơn lẻ của một thực thể (một email “lạ”), mà nằm ở:
-- Thực thể đó liên kết tới ai/cái gì.
-- Tần suất dùng chung của hạ tầng (shared IP/shared URL).
-- Cấu trúc lặp lại theo chiến dịch.
+Một số dạng tín hiệu điển hình gồm:
+- **Thực thể đó liên kết tới ai/cái gì** (email chứa URL nào, URL được host trên IP nào, nhiều email cùng trỏ tới một cụm URL/IP…).
+- **Mức độ dùng chung hạ tầng** (shared IP/shared URL) và mức độ “tái sử dụng” theo nhiều nguồn/chiến dịch.
+- **Cấu trúc lặp lại theo chiến dịch**: cùng một chuỗi quan hệ lặp lại (Email → URL → IP), hoặc các biến thể nhiều bước (multi-hop) tạo thành cụm.
 
-Do đó, Graph Database phù hợp để mô hình hóa và truy vấn dạng “pattern query”, “truy vết” và “phân cụm”.
+Vì vậy, Graph Database phù hợp để mô hình hóa và truy vấn các bài toán “quan hệ là trung tâm” dưới dạng **pattern query**, **truy vết (traversal)** và **phân cụm**. So với cách tiếp cận dựa trên nhiều phép JOIN, truy vấn multi-hop trên đồ thị thường trực tiếp và tự nhiên hơn khi cần mở rộng số bước hoặc mở rộng quan hệ.
 
 #### 1.2.6 Ràng buộc (Constraints) và chỉ mục (Index) trong Graph DB
 
