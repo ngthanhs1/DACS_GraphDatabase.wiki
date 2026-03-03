@@ -696,9 +696,23 @@ Khi người dùng gọi ingest nhiều lần với cùng Email/URL/IP, hệ th�
 - Không tạo trùng relationship.
 
 #### 2.7.2 Dữ liệu rời rạc (orphan nodes)
+**Orphan nodes** là các node (Email/URL/IPAddress) tồn tại trên graph nhưng **thiếu một hoặc nhiều relationship cần thiết** để tạo thành ngữ cảnh tối thiểu (triad). Tình huống này thường xảy ra trong demo khi:
 
-Nếu người dùng chỉ tạo node hoặc chỉ có quan hệ theo cặp, Email/URL/IP có thể chưa hình thành triad. Khi đó:
-- `/api/graph/analyze` giữ `verdict=UNKNOWN` và `riskScore=0`.
+- Người dùng gọi `/api/graph/link-partial` với **1–2 tham số** (ví dụ chỉ Email+URL hoặc chỉ URL+IP).
+- Dữ liệu đầu vào bị thiếu/nhập sai (ví dụ email rỗng, URL thiếu schema…), nên chỉ tạo được một phần liên kết.
+- Chưa chạy đủ các bước ingest để “khép” chuỗi Email–URL–IP.
+
+**Hệ quả** của dữ liệu rời rạc:
+- Nếu chấm điểm ngay trên dữ liệu thiếu bối cảnh, kết luận dễ bị lệch (ví dụ URL “lạ” nhưng thực tế chưa biết nó liên kết với email nào/IP nào).
+- Một số thống kê/pattern (triad, shared URL/shared IP theo ngữ cảnh chiến dịch) sẽ không phản ánh đúng ý nghĩa vì graph chưa đủ cạnh.
+- UI có thể vẫn hiển thị node, nhưng khó giải thích “vì sao đáng nghi” nếu thiếu đường đi liên kết.
+
+**Cách xử lý trong hệ thống hiện tại (khớp code)**:
+- Áp dụng **triad-gating**: nếu một thực thể chưa tham gia đủ triad, hệ thống **không kết luận** để tránh false positive.
+- Vì vậy, khi chạy `/api/graph/analyze`, các node chưa đủ ngữ cảnh sẽ được giữ `verdict=UNKNOWN` và `riskScore=0`.
+
+**Cách khắc phục khi demo/kiểm thử**:
+- Nếu muốn có kết quả phân tích rõ ràng, ưu tiên ingest bằng `/api/graph/link` (đủ 3 tham số) hoặc gọi bổ sung các lần `/api/graph/link-partial` còn thiếu để hình thành triad, sau đó chạy lại `/api/graph/analyze`.
 
 #### 2.7.3 Dữ liệu “lệch” (URL host khác IP gửi)
 
