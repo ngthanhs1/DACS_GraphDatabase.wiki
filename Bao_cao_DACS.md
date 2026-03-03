@@ -740,13 +740,13 @@ Minh họa (dạng sơ đồ chức năng):
 
 ```mermaid
 flowchart TB
-  User((User))
-  UC1[UC1: Ingest dữ liệu]
-  UC2[UC2: Analyze rủi ro]
-  UC3[UC3: Xem graph]
-  UC4[UC4: Filter theo type/verdict]
-  UC5[UC5: Xem chi tiết node]
-  UC6[UC6: Lưu layout]
+  User((Người dùng))
+  UC1[UC1: Thêm dữ liệu vào đồ thị]
+  UC2[UC2: Phân tích rủi ro]
+  UC3[UC3: Xem đồ thị]
+  UC4[UC4: Lọc theo loại/kết luận]
+  UC5[UC5: Xem chi tiết nút]
+  UC6[UC6: Lưu bố cục]
 
   User --> UC1
   User --> UC2
