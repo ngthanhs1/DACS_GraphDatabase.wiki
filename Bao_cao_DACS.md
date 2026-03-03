@@ -261,7 +261,7 @@ Một số dạng tín hiệu điển hình gồm:
 - **Mức độ dùng chung hạ tầng** (shared IP/shared URL) và mức độ “tái sử dụng” theo nhiều nguồn/chiến dịch.
 - **Cấu trúc lặp lại theo chiến dịch**: cùng một chuỗi quan hệ lặp lại (Email → URL → IP), hoặc các biến thể nhiều bước (multi-hop) tạo thành cụm.
 
-Vì vậy, Graph Database phù hợp để mô hình hóa và truy vấn các bài toán “quan hệ là trung tâm” dưới dạng **pattern query**, **truy vết (traversal)** và **phân cụm**. So với cách tiếp cận dựa trên nhiều phép JOIN, truy vấn multi-hop trên đồ thị thường trực tiếp và tự nhiên hơn khi cần mở rộng số bước hoặc mở rộng quan hệ.
+Vì vậy, Graph Database phù hợp để mô hình hóa và truy vấn các bài toán “quan hệ là trung tâm” dưới dạng **pattern query**, **truy vết (traversal)** và **phân cụm**. So với cách tiếp cận dựa trên nhiều phép JOIN, truy vấn multi-hop trên đồ thị thường trực tiếp và tự nhiên hơn khi cần mở rộng số bước hoặc mở rộng quan hệ  [7], [1].
 
 #### 1.2.6 Ràng buộc (Constraints) và chỉ mục (Index) trong Graph DB
 
