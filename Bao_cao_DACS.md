@@ -343,7 +343,13 @@ MERGE (u)-[:HOSTED_BY]->(i);
 
 #### 1.3.3 Truy vấn theo pattern
 
-Cypher cho phép mô tả trực quan pattern cần tìm. Ví dụ truy vết chuỗi **Email → URL → IP**:
+Cypher cho phép mô tả trực quan pattern cần tìm [2]. Trong Cypher, “pattern” có thể hiểu là một mẫu cấu trúc gồm **node** (có label), **relationship** (có type và hướng) và các **điều kiện lọc** (theo property). Khi truy vấn, ta thường:
+- Gán biến cho node/relationship (ví dụ `e`, `u`, `i`) để tái sử dụng ở các mệnh đề `WHERE/RETURN`.
+- Mô tả hướng liên kết (ví dụ `(:Email)-[:CONTAINS_LINK]->(:URL)`) để bám đúng ngữ nghĩa dữ liệu.
+- Mở rộng số bước (multi-hop) bằng cách nối thêm quan hệ, giúp truy vết/khai thác “đường đi” tự nhiên hơn.
+
+Trong đồ án, cách viết truy vấn theo pattern đặc biệt hữu ích để (i) truy vết chuỗi Email–URL–IP (triad), và (ii) phát hiện pattern dùng chung như shared URL/shared IP thông qua đếm số node liên quan. Ví dụ truy vết chuỗi **Email → URL → IP**:
+
 
 ```cypher
 MATCH (e:Email)-[:CONTAINS_LINK]->(u:URL)-[:HOSTED_BY]->(i:IPAddress)
@@ -391,12 +397,22 @@ RETURN e.value, hasTriad;
 ```
 
 #### 1.3.5 Neo4j: ACID, giao dịch và ý nghĩa với dữ liệu quan hệ
+Trong Neo4j, các thao tác ghi/đọc đều có thể được thực hiện trong **giao dịch (transaction)** theo mô hình **ACID** [1]. Với dữ liệu đồ thị, transaction đặc biệt quan trọng vì một “ngữ cảnh” thường không chỉ là một dòng dữ liệu, mà là **một cụm node + nhiều relationship** cần được tạo/cập nhật đồng bộ.
 
-Neo4j hỗ trợ giao dịch theo mô hình ACID, giúp:
-- Các thao tác ingest/update (MERGE/SET) có tính nhất quán.
-- Tránh trạng thái “nửa chừng” khi một phần quan hệ được tạo còn phần khác thất bại.
+Liên hệ trực tiếp với đồ án, ACID mang lại các lợi ích thực tế sau:
 
-Trong phạm vi demo, điều này giúp kịch bản ingest/analyze có thể chạy lặp và quan sát được kết quả ổn định.
+1) **Ingest tạo triad (Email–URL–IP) không bị dang dở**
+- Khi ingest, backend thường chạy nhiều câu lệnh `MERGE` để tạo/khớp node và tạo 3 relationship (`CONTAINS_LINK`, `SENT_FROM`, `HOSTED_BY`).
+- Nếu xảy ra lỗi ở giữa (ví dụ lỗi kết nối tạm thời, hoặc tham số không hợp lệ), transaction giúp đảm bảo: hoặc **tạo đủ** triad, hoặc **không tạo gì** (rollback). Nhờ đó tránh tình huống tồn tại node nhưng thiếu cạnh, làm sai lệch việc kiểm tra triad-gating ở các bước sau.
+
+2) **Cập nhật phân tích (analyze) có tính nhất quán**
+- Endpoint phân tích cập nhật các thuộc tính như `riskScore` và `verdict` dựa trên thống kê liên kết (shared URL/shared IP, triad…). Việc cập nhật nhiều node trong một transaction giúp tránh trạng thái UI đọc “lẫn lộn” (một phần node đã cập nhật, phần khác chưa).
+- Ở góc nhìn người dùng, điều này làm kết quả quan sát ổn định hơn khi refresh UI hoặc mở trang report ngay sau khi chạy analyze.
+
+3) **Hạn chế ảnh hưởng khi có nhiều request đồng thời**
+- Trong demo, có thể xảy ra nhiều request ingest/analyze liên tiếp (hoặc đồng thời) từ UI/curl. Transaction (tính cô lập) giúp các truy vấn không đọc phải trạng thái trung gian của giao dịch khác, nhờ đó các thống kê/pattern không bị “nhấp nháy” theo dữ liệu đang ghi dở.
+
+Trong triển khai Spring Boot, transaction thường được quản lý ở tầng service (ví dụ thông qua transaction manager của Spring Data Neo4j), giúp gom các thao tác Cypher liên quan vào cùng một đơn vị công việc; khi có lỗi thì rollback và trả lỗi rõ ràng về API [4].
 
 #### 1.3.6 Kiến trúc Neo4j ở mức khái quát (phục vụ thuyết trình)
 
@@ -404,8 +420,20 @@ Trong phạm vi demo, điều này giúp kịch bản ingest/analyze có thể c
 - Driver (Bolt) giúp ứng dụng backend gửi query Cypher và nhận kết quả.
 - Index/constraint giúp tăng tốc truy vấn theo thuộc tính và đảm bảo không trùng.
 
+
 > **Hình 1.3 (gợi ý)**: Sơ đồ “Spring Boot → Bolt Driver → Neo4j” và các lớp (Controller/Service/DB).
 
+```mermaid
+flowchart LR
+  UI[Frontend/UI] -->|HTTP| C[Controller\nREST API]
+  C --> S[Service\nBusiness + Query Orchestration]
+  S -->|Cypher| D((Neo4j Java Driver\nBolt))
+  D --> DB[(Neo4j Database)]
+  DB -->|Result set| D
+  D --> S
+  S --> C
+  C --> UI
+```
 #### 1.3.7 Property Graph và RDF (tham khảo mở rộng)
 
 Hai mô hình dữ liệu đồ thị phổ biến:
