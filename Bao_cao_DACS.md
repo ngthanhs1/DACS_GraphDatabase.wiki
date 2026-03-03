@@ -291,23 +291,35 @@ Trong phạm vi đồ án, việc dùng `MERGE` + quy ước `id` đã giúp h�
 
 #### 1.3.1 Giới thiệu Neo4j
 
-Neo4j là hệ quản trị cơ sở dữ liệu đồ thị phổ biến, hỗ trợ mô hình Property Graph và cung cấp ngôn ngữ truy vấn Cypher. Neo4j tối ưu hóa việc duyệt cạnh (traversal) và hỗ trợ giao dịch theo mô hình ACID, phù hợp cho các bài toán mà quan hệ giữa thực thể đóng vai trò trung tâm.
+Neo4j là một hệ quản trị cơ sở dữ liệu đồ thị phổ biến, hiện thực mô hình **Property Graph** (node có label, relationship có type và cả hai đều có properties) và cung cấp ngôn ngữ truy vấn **Cypher** để mô tả pattern trên đồ thị một cách trực quan [1], [2]. Điểm mạnh của Neo4j nằm ở việc tối ưu thao tác duyệt cạnh (**traversal**) — tức là đi từ một node sang các node liên quan theo relationship — rất phù hợp với các bài toán mà “quan hệ là trung tâm”.
 
-Trong đồ án, backend Spring Boot kết nối Neo4j thông qua driver (Bolt) và gửi truy vấn Cypher để:
-- Ingest dữ liệu bằng `MERGE`.
-- Truy vấn thống kê phục vụ phân tích.
-- Cập nhật thuộc tính `riskScore`, `verdict`, và (tùy chọn) `layoutX/layoutY`.
+Ngoài ra, Neo4j hỗ trợ giao dịch theo mô hình **ACID** (bốn tính chất của một giao dịch):
+- **A — Atomicity (Tính nguyên tử)**: các thay đổi trong một giao dịch hoặc **thành công toàn bộ**, hoặc **không áp dụng gì** (rollback). Ví dụ khi ingest, nếu không tạo được một cạnh quan trọng thì các node/relationship khác trong cùng giao dịch sẽ không bị ghi “dở dang”.
+- **C — Consistency (Tính nhất quán)**: sau khi giao dịch hoàn tất, dữ liệu chuyển từ một trạng thái hợp lệ sang trạng thái hợp lệ khác theo các ràng buộc đã đặt (ví dụ constraint/unique index), giúp hạn chế dữ liệu sai/không khớp quy ước định danh.
+- **I — Isolation (Tính cô lập)**: các giao dịch chạy đồng thời không “thấy” trạng thái trung gian của nhau; kết quả tương đương như khi chạy tuần tự. Điều này hữu ích khi có nhiều request API ingest/analyze được gọi gần nhau.
+- **D — Durability (Tính bền vững)**: khi giao dịch đã commit, dữ liệu được đảm bảo lưu bền vững (không mất do lỗi hệ thống ở mức thông thường).
 
-Trong Neo4j, dữ liệu được tổ chức theo:
-- **Label** cho node (ví dụ `Email`, `URL`, `IPAddress`).
-- **Relationship type** cho cạnh (ví dụ `CONTAINS_LINK`, `SENT_FROM`, `HOSTED_BY`).
-- **Properties** key–value (ví dụ `value`, `riskScore`, `verdict`).
+Nhờ ACID, các thao tác ingest/cập nhật trong đồ án có tính ổn định hơn: một lần ingest có thể tạo đồng thời node/relationship hoặc rollback khi có lỗi, tránh trạng thái dữ liệu “nửa chừng” trong quá trình demo/thực nghiệm [1].
 
-Các thực hành tốt cho tính nhất quán dữ liệu (định hướng triển khai):
-- Chuẩn hóa định danh node (ID theo prefix như `Email:<value>`).
-- Sử dụng `MERGE` để tránh tạo trùng.
-- (Tùy chọn) tạo constraint/unique index cho `id` nếu triển khai production.
+Trong đồ án, backend Spring Boot kết nối Neo4j thông qua **Neo4j Java Driver** (giao thức Bolt) và thực thi các truy vấn Cypher từ tầng service [1]. Về mặt kiến trúc, cách làm này giúp tách bạch:
+- **Tầng API/Controller**: nhận input (Email/URL/IP) từ UI hoặc công cụ gọi API.
+- **Tầng Service**: chuẩn hoá dữ liệu đầu vào, quyết định kịch bản ingest/analyze và gọi truy vấn.
+- **Tầng DB (Neo4j)**: thực thi Cypher, trả kết quả cho backend.
 
+Các nhóm thao tác chính mà backend thực hiện với Neo4j gồm:
+- **Ingest dữ liệu bằng `MERGE`**: `MERGE` giúp “tạo nếu chưa có”, nhờ đó khi gọi lại cùng một Email/URL/IP thì không tạo trùng node/relationship — đây là yêu cầu quan trọng để dữ liệu demo ổn định qua nhiều lần chạy [2].
+- **Truy vấn thống kê phục vụ phân tích**: lấy số lượng liên kết, phát hiện shared URL/shared IP và các pattern cơ bản để giải thích “vì sao đáng nghi” dựa trên cấu trúc quan hệ.
+- **Cập nhật thuộc tính phân tích**: ghi `riskScore`, `verdict` (và tuỳ chọn `layoutX/layoutY`) trực tiếp lên node để UI có thể tô màu, lọc và hiển thị chi tiết thuận tiện.
+
+Trong Neo4j, dữ liệu được tổ chức theo các khái niệm cốt lõi sau:
+- **Label** (nhãn của node): dùng để phân loại thực thể (ví dụ `Email`, `URL`, `IPAddress`). Label giúp truy vấn có điểm bám rõ ràng (ví dụ bắt đầu từ `MATCH (e:Email ...)`) và giúp mô hình dễ mở rộng [2].
+- **Relationship type** (loại cạnh): mô tả ngữ nghĩa liên kết (ví dụ `CONTAINS_LINK`, `SENT_FROM`, `HOSTED_BY`). Type và hướng cạnh giúp biểu diễn “luồng” của dữ liệu (Email chứa URL, URL được host bởi IP…), từ đó truy vấn pattern/trace trở nên ngắn gọn.
+- **Properties** (thuộc tính key–value): lưu dữ liệu mô tả và kết quả phân tích (ví dụ `value`, `riskScore`, `verdict`). Properties giúp kết hợp được cả truy vấn theo thuộc tính (lọc) và truy vấn theo quan hệ (traversal).
+
+Về thực hành triển khai (định hướng), để đảm bảo tính nhất quán dữ liệu và hiệu năng truy vấn, nhóm áp dụng và/hoặc đề xuất:
+- **Chuẩn hoá định danh node** (ID theo prefix như `Email:<value>`) để thống nhất “một thực thể – một node”.
+- **Dùng `MERGE`** cho ingest để hạn chế trùng lặp và giúp kịch bản demo có thể chạy lặp.
+- **Tạo constraint/index** cho `id` khi triển khai thực tế (production) để vừa chống trùng vừa tăng tốc truy vấn theo định danh [2], [4].
 #### 1.3.2 Các lệnh Cypher cơ bản
 
 - `CREATE`: tạo node/relationship.
