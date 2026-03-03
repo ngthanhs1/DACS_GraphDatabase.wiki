@@ -522,10 +522,13 @@ Trong thực tế, một chiến dịch phishing có thể có nhiều biến th
 
 #### 2.1.2 Phạm vi bài toán trong đồ án
 
+
 Phạm vi đồ án được giới hạn để phục vụ mục tiêu học tập và demo:
 - Chỉ mô hình hóa 3 loại node: `Email`, `URL`, `IPAddress`.
 - Chỉ mô hình hóa 3 loại relationship: `CONTAINS_LINK`, `SENT_FROM`, `HOSTED_BY`.
-- Thuật toán phân tích rủi ro là rule-based (không dùng ML).
+- Phần phân tích rủi ro hiện tại **dựa trên các luật/heuristic (rule-based)** khai thác trực tiếp **cấu trúc liên kết** của đồ thị (truy vấn Cypher + thống kê shared URL/shared IP/triad…). Theo nghĩa này, hệ thống “ra quyết định theo rules” trên graph, nhưng **không phải** một mô hình **Machine Learning** theo nghĩa huấn luyện/tối ưu tham số từ dữ liệu.
+
+Lưu ý: **Graph Database** là nền tảng lưu trữ và truy vấn quan hệ; các kỹ thuật **ML trên đồ thị** (ví dụ Graph Data Science, Graph Neural Networks) là hướng mở rộng có thể tích hợp ở giai đoạn sau.
 
 Các mở rộng (ngoài phạm vi hiện tại) sẽ được đề xuất ở phần hướng phát triển.
 
