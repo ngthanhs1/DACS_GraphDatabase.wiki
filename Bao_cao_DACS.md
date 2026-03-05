@@ -1317,20 +1317,21 @@ Ghi chú quan trọng:
 
 ### 5.0 Yêu cầu môi trường và công cụ
 
-- Java Development Kit (JDK): **17**
-- Neo4j: một instance chạy sẵn (local hoặc cloud)
-- Công cụ build: Maven hoặc Gradle (repo có sẵn wrapper)
+- Java Development Kit (JDK): **17** (đúng với `java.version=17` trong project).
+- Neo4j: một instance chạy sẵn (local Neo4j Desktop/Server hoặc Neo4j Aura).
+- Công cụ build: Gradle Wrapper (khuyến nghị). Maven hệ thống là phương án thay thế.
+- Trình duyệt web: để truy cập UI và trang report.
 
-Trong repo, phiên bản hoàn chỉnh để chạy demo nằm trong thư mục `complete/`.
+Trong repo, phiên bản hoàn chỉnh để chạy demo nằm trong thư mục `complete/` (đã có Spring Boot backend và static UI D3.js).
 
 ### 5.0.1 Checklist trước khi chạy demo
 
-- [ ] Đã có Neo4j đang chạy (local/cloud)
-- [ ] Có URI/username/password hợp lệ
-- [ ] Đã export biến môi trường NEO4J_*
-- [ ] JVM 17 đang được dùng (hoặc `JAVA_HOME` trỏ về JDK 17)
-- [ ] Ứng dụng Spring Boot chạy ở `localhost:8080`
-- [ ] Gọi `/api/graph/health` trả `status=connected`
+- [ ] Neo4j đang chạy (local/cloud) và có **URI/username/password** hợp lệ.
+- [ ] Đã cấu hình biến môi trường `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`.
+- [ ] Máy đang dùng **JDK 17** (kiểm tra bằng `java -version`).
+- [ ] Backend Spring Boot chạy ở `http://localhost:8080`.
+- [ ] `GET /api/graph/health` trả `status=connected`.
+- [ ] Truy cập `http://localhost:8080/` thấy giao diện đồ thị.
 
 > **Hình 5.1 (screenshot)**: terminal chạy `./gradlew bootRun` và log “Started ServingWebContentApplication”.
 
@@ -1338,31 +1339,35 @@ Trong repo, phiên bản hoàn chỉnh để chạy demo nằm trong thư mục 
 
 #### 5.1.1 Model Layer
 
-Các model chính:
-- `Email`
-- `Url`
-- `IPAddress`
+Backend mô hình hoá dữ liệu theo Property Graph, trong đó mỗi loại thực thể tương ứng một node label:
+
+- `Email`: lưu thông tin email và thuộc tính phân tích như `riskScore`, `verdict`.
+- `Url`: lưu URL và thuộc tính phân tích.
+- `IPAddress`: lưu địa chỉ IP và thuộc tính phân tích.
+
+Các model này được dùng làm cấu trúc dữ liệu nền cho CRUD và nhất quán hoá dữ liệu trả về UI.
 
 #### 5.1.2 Repository Layer
 
-Sử dụng Spring Data Neo4j repository cho CRUD cơ bản.
+Tầng repository sử dụng Spring Data Neo4j để hỗ trợ CRUD cơ bản cho từng loại node. Điều này giúp tách biệt phần “quản lý thực thể” với phần “truy vấn đồ thị và phân tích” (thường cần Cypher tuỳ biến).
 
 #### 5.1.3 Service Layer
 
-Service trung tâm: `GraphQueryService`
-- Ingest: `linkEmailUrlIp`, `linkPartial`
-- Analyze: `analyzeRisk`
-- Full graph: `getFullGraph`
-- Layout: `saveLayout`
+Tầng service là nơi tập trung logic truy vấn và phân tích. Trong đó `GraphQueryService` đóng vai trò lõi:
 
-Các service phân tích chi tiết (phục vụ nhóm API `/api/graph/analysis/*`):
-- `analyzeEmailRisk()`
-- `analyzeUrlRisk()`
-- `analyzeIPRisk()`
+- **Ingest**: tạo node/relationship từ dữ liệu nhập (hỗ trợ đủ 3 trường hoặc từng phần).
+- **Analyze**: chạy rule-based + triad-gating để cập nhật `riskScore`/`verdict` lên Neo4j.
+- **Full graph**: lấy `nodes[]/links[]` cho D3.js.
+- **Layout**: lưu toạ độ kéo thả (`layoutX/layoutY`) để ổn định bố cục.
+
+Ngoài ra, nhóm API phân tích chi tiết `/api/graph/analysis/*` được hiện thực bằng các hàm thống kê riêng (`analyzeEmailRisk`, `analyzeUrlRisk`, `analyzeIPRisk`) nhằm phục vụ report/diễn giải theo chỉ số và indicator.
 
 #### 5.1.4 Controller Layer
 
-Controller chính: `GraphController` với nhóm endpoint `/api/graph/*`.
+Tầng controller cung cấp REST API cho frontend và cho việc kiểm thử bằng công cụ ngoài (curl/Postman). Trong đó:
+
+- `GraphController` cung cấp nhóm endpoint `/api/graph/*` (ingest, analyze, full graph, health, layout).
+- Các controller theo loại (Email/URL/IP) hỗ trợ CRUD/quan sát theo từng thực thể khi cần.
 
 ### 5.1.5 Cấu trúc mã nguồn (tóm tắt)
 
@@ -1413,7 +1418,7 @@ complete/
 
 ### 5.2 Cài đặt Neo4j
 
-Khuyến nghị cấu hình bằng biến môi trường:
+Hệ thống hỗ trợ Neo4j local hoặc Neo4j Aura. Khuyến nghị cấu hình thông tin kết nối bằng biến môi trường (để không hard-code mật khẩu vào source):
 
 ```bash
 export NEO4J_URI='neo4j+s://...'
@@ -1422,7 +1427,7 @@ export NEO4J_PASSWORD='...'
 export NEO4J_DATABASE='neo4j'
 ```
 
-Trong cấu hình Spring Boot, các giá trị kết nối Neo4j được đọc từ biến môi trường để tránh hard-code mật khẩu vào source.
+Trong cấu hình Spring Boot (file `application.properties`), các thuộc tính `spring.neo4j.*` được map từ `NEO4J_*` bằng placeholder, nên chỉ cần export biến môi trường là ứng dụng kết nối được.
 
 #### 5.2.1 Giải thích nhanh các biến môi trường
 
@@ -1444,6 +1449,12 @@ Tại thư mục `complete/`:
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export PATH="$JAVA_HOME/bin:$PATH"
 
+# Cấu hình Neo4j (ví dụ local hoặc Aura)
+export NEO4J_URI='neo4j://localhost:7687'
+export NEO4J_USERNAME='neo4j'
+export NEO4J_PASSWORD='...'
+export NEO4J_DATABASE='neo4j'
+
 ./gradlew bootRun
 ```
 
@@ -1454,9 +1465,14 @@ curl http://localhost:8080/api/graph/health
 curl http://localhost:8080/api/graph/full
 ```
 
+Và mở giao diện:
+
+- Trang graph: `http://localhost:8080/`
+- Trang report: `http://localhost:8080/report.html`
+
 #### 5.3.2 Chạy bằng Maven (nếu máy có cài Maven)
 
-Do Maven Wrapper trong thư mục `complete/` không kèm đầy đủ file wrapper, có thể chạy bằng Maven hệ thống nếu đã cài:
+Trong repo có script `mvnw` nhưng không kèm đầy đủ thư mục wrapper (`.mvn/wrapper`), vì vậy nếu muốn chạy Maven, nên dùng Maven hệ thống (nếu máy đã cài):
 
 ```bash
 mvn -version
@@ -1481,14 +1497,14 @@ Sau khi chạy thành công:
 - Trang report: `http://localhost:8080/report.html`
 - Health check: `http://localhost:8080/api/graph/health`
 
-### 5.3 Cài đặt giao diện D3.js
+### 5.5 Cài đặt giao diện D3.js
 
-- Trang chính: hiển thị graph tương tác.
-- Trang report: thống kê và xuất dữ liệu.
+Giao diện không cần cài đặt riêng: toàn bộ HTML/CSS/JS được đặt trong `static/` và được Spring Boot phục vụ trực tiếp. Khi backend chạy, có thể truy cập ngay:
 
-Ghi chú: giao diện được phục vụ trực tiếp từ Spring Boot static resources, nên khi backend chạy là UI cũng truy cập được.
+- Trang chính: hiển thị graph tương tác, filter theo loại/verdict, tooltip + panel chi tiết, kéo thả và lưu bố cục.
+- Trang report: tổng hợp KPI, bảng shared pattern, và hỗ trợ in PDF/xuất CSV.
 
-### 5.5 Kiểm thử và xác nhận chức năng (mức demo)
+### 5.6 Kiểm thử và xác nhận chức năng (mức demo)
 
 Trong phạm vi đồ án, nhóm thực hiện kiểm thử theo hướng “kịch bản”:
 - Ingest đủ triad → full graph có đủ 3 node + 3 link.
