@@ -929,17 +929,17 @@ Biểu đồ hoạt động mô tả luồng thao tác chính của người dù
 
 ```mermaid
 flowchart TD
-  S([Start]) --> I[Nhập email/url/ip]
-  I --> L{Đủ 3 trường?}
-  L -- Có --> A1[Gọi /api/graph/link (tuỳ chọn qua curl/Postman)]
-  L -- Không --> A2[Gọi /api/graph/link-partial (UI dùng mặc định)]
-  A1 --> R1[Neo4j MERGE node + relationship]
+  S([Start]) --> I["Nhập email/url/ip"]
+  I --> L{"Đủ 3 trường?"}
+  L -- "Có" --> A1["Gọi /api/graph/link<br/>(tuỳ chọn: curl/Postman)"]
+  L -- "Không" --> A2["Gọi /api/graph/link-partial<br/>(UI dùng mặc định)"]
+  A1 --> R1["Neo4j MERGE node + relationship"]
   A2 --> R1
-  R1 --> RE[UI tải lại trang / refresh]
-  RE --> AN[Gọi /api/graph/analyze (tự động khi load/refresh)]
-  AN --> R2[Neo4j SET riskScore + verdict]
-  R2 --> V[UI gọi /api/graph/full + /api/graph/health]
-  V --> RENDER[Vẽ đồ thị + cập nhật report]
+  R1 --> RE["UI tải lại trang / refresh"]
+  RE --> AN["Gọi /api/graph/analyze<br/>(tự động khi load/refresh)"]
+  AN --> R2["Neo4j SET riskScore + verdict"]
+  R2 --> V["UI gọi /api/graph/full + /api/graph/health"]
+  V --> RENDER["Vẽ đồ thị + cập nhật report"]
   RENDER --> E([End])
 ```
 
