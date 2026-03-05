@@ -1233,27 +1233,59 @@ Ghi chú: URL và IP trong `/api/graph/analyze` đang dùng rule tối giản (s
 
 ### 4.4 Thiết kế giao diện trực quan
 
+Giao diện trực quan của đồ án được thiết kế theo hướng “**nhìn nhanh – khoan sâu**”: người dùng có thể quan sát tổng thể đồ thị (toàn bộ Email/URL/IP và các cạnh liên hệ), sau đó xem chi tiết theo từng node bằng tooltip/panel và lọc theo loại hoặc mức rủi ro. Dữ liệu hiển thị được lấy từ các endpoint:
+
+- `/api/graph/full`: lấy `nodes[]/links[]` để vẽ đồ thị.
+- `/api/graph/health`: hiển thị trạng thái kết nối và thống kê nhanh.
+- (tuỳ kịch bản) `/api/graph/analyze`: chấm điểm và gán nhãn trước khi tô màu.
+
+Trên màn hình chính, bố cục gồm: khối tạo dữ liệu demo (nhập Email/URL/IP và nút “Tạo/Link”, “Seed demo”), khối filter (checkbox theo loại và verdict), vùng đồ thị (SVG) và panel hiển thị chi tiết node.
+
+Về mặt trải nghiệm người dùng, thiết kế này ưu tiên **tính dễ đọc** và **khả năng giải thích**: màu sắc cho biết trạng thái rủi ro ở mức tổng quan, còn tooltip/panel cung cấp chi tiết để đối chiếu với quan hệ thực tế trong đồ thị. Việc kết hợp filter và tương tác (zoom/pan, focus lân cận) giúp người dùng nhanh chóng thu hẹp phạm vi quan sát về các cụm nghi vấn (shared IP/URL) thay vì phải đọc danh sách kết quả dạng bảng thuần túy.
+
 #### 4.4.1 Force-directed layout
 
-- D3 force simulation giúp node tự phân bố.
+Đồ thị được hiển thị bằng D3.js dưới dạng **force-directed layout** (mô phỏng lực) để các node tự phân bố, hạn chế chồng lấn và giúp quan sát quan hệ. Hệ lực sử dụng gồm:
+
+- `forceLink`: giữ khoảng cách giữa các node theo từng loại relationship (Email–URL, Email–IP, URL–IP) để link dễ nhìn.
+- `forceManyBody` và `forceCollide`: đẩy các node ra xa và tránh đè lên nhau.
+- `forceCenter`: kéo đồ thị về trung tâm khung vẽ.
+- `forceX/forceY` (nhẹ): “gợi ý” vùng bố trí theo verdict để giảm rối; riêng node IPAddress được ưu tiên gần trung tâm như một “hub” kết nối.
+
+Ngoài bố cục tự động, giao diện hỗ trợ **kéo thả node** để sắp xếp thủ công. Khi người dùng kéo node, hệ thống giữ lại toạ độ (`fx/fy`) và cho phép bấm **Lưu bố cục** để persist vị trí lên Neo4j thông qua `/api/graph/layout/save` (ghi `layoutX/layoutY`). Nhờ đó, lần tải sau UI có thể tái sử dụng bố cục đã lưu để đồ thị ổn định và dễ trình bày.
 
 #### 4.4.2 Tô màu theo mức độ rủi ro
 
-- SAFE: xanh
-- SUSPICIOUS: cam
-- FRAUD: đỏ
-- UNKNOWN: xám
+Màu node thể hiện trực tiếp `verdict` (kết luận) sau khi hệ thống chấm điểm rủi ro. Quy ước màu:
+
+- `SAFE`: xanh.
+- `SUSPICIOUS`: cam.
+- `FRAUD`: đỏ.
+- `UNKNOWN`: xám.
+
+Để người dùng đọc nhanh, tooltip/panel hiển thị đồng thời **loại node** (Email/URL/IP), **giá trị nhãn** (label) và cặp **`riskScore`/`verdict`**. Việc tô màu theo verdict giúp liên kết trực tiếp giữa thuật toán rule-based (Chương 4.3) và tầng hiển thị: sau khi `/api/graph/analyze` cập nhật thuộc tính lên Neo4j, UI chỉ cần lấy `/api/graph/full` là có thể render nhất quán.
 
 #### 4.4.3 Bộ lọc dữ liệu
 
-- Filter theo type (Email/URL/IP)
-- Filter theo verdict (SAFE/SUSPICIOUS/FRAUD/UNKNOWN)
+Đồ thị hỗ trợ lọc dữ liệu theo hai nhóm tiêu chí (dạng checkbox):
+
+- **Theo loại thực thể**: Email / URL / IP.
+- **Theo mức rủi ro (verdict)**: FRAUD / SUSPICIOUS / SAFE / UNKNOWN.
+
+Khi thay đổi filter, UI tính lại tập node được phép hiển thị và chỉ giữ các cạnh (links) mà **cả hai đầu mút** đều đang được bật. Cách lọc này đảm bảo đồ thị sau lọc vẫn “đúng về mặt cấu trúc”, tránh trường hợp hiển thị cạnh treo khi một trong hai node đã bị ẩn.
+
+Ngoài filter, UI có các tương tác giúp “đọc đồ thị” dễ hơn: zoom/pan trong SVG, hover để highlight lân cận, click để **ghim node** vào panel, và nhấn **Esc** để bỏ ghim.
 
 #### 4.4.4 Trang report
 
-- Tổng hợp số node theo verdict
-- Bảng top node đáng nghi
-- Xuất CSV / in báo cáo
+Bên cạnh đồ thị tương tác, hệ thống cung cấp trang report (mở ở cửa sổ/tab riêng) để tổng hợp kết quả theo dạng bảng, phù hợp cho việc trình bày và in ấn. Report bao gồm:
+
+- **KPI tổng quan**: số lượng Email/URL/IP/cạnh và phân bố theo verdict (FRAUD/SUSPICIOUS/SAFE/UNKNOWN).
+- **Khối “Quy tắc đánh giá”**: nhắc lại triad-gating và các thành phần điểm để người đọc hiểu vì sao có verdict.
+- **Top pattern dùng chung (shared)**: liệt kê URL/IP được nhiều Email dùng chung để quan sát dấu hiệu “campaign/hạ tầng”.
+- **Bảng theo loại**: danh sách các node và các lý do/indicator suy ra từ quan hệ (giải thích theo hướng minh hoạ).
+
+Trang report hỗ trợ **In/Lưu PDF** (tối ưu CSS khi in) và **Xuất CSV** để mở bằng Excel, giúp biến kết quả trực quan hoá thành artefact có thể nộp kèm báo cáo.
 
 ### 4.5 Thiết kế API và dữ liệu trao đổi
 
