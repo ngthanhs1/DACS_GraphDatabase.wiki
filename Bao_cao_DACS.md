@@ -925,7 +925,7 @@ Sơ đồ mô tả cơ chế phân tích theo hướng **rule-based** chạy tr�
 
 Biểu đồ hoạt động mô tả luồng thao tác chính của người dùng khi demo:
 
-> **Hình 3.5**: Biểu đồ hoạt động (Activity) cho kịch bản demo – tạo dữ liệu, tự động analyze khi tải lại và hiển thị đồ thị/report.
+> **Hình 3.5**: Biểu đồ hoạt động (Activity) cho kịch bản demo – tạo dữ liệu, vẽ graph ban đầu và (tuỳ chọn) phân tích khi người dùng bấm Analyze để cập nhật đồ thị/report.
 
 ```mermaid
 flowchart TD
@@ -935,15 +935,18 @@ flowchart TD
   L -- "Không" --> A2["Gọi /api/graph/link-partial<br/>(UI dùng mặc định)"]
   A1 --> R1["Neo4j MERGE node + relationship"]
   A2 --> R1
-  R1 --> RE["UI tải lại trang / refresh"]
-  RE --> AN["Gọi /api/graph/analyze<br/>(tự động khi load/refresh)"]
+  R1 --> V1["UI gọi /api/graph/full<br/>(vẽ graph ban đầu)"]
+  V1 --> D{"Người dùng bấm Analyze?<br/>(hoặc hệ thống tự chạy khi load/refresh)"}
+  D -- "Không" --> E([End])
+  D -- "Có" --> AN["Gọi /api/graph/analyze"]
   AN --> R2["Neo4j SET riskScore + verdict"]
-  R2 --> V["UI gọi /api/graph/full + /api/graph/health"]
-  V --> RENDER["Vẽ đồ thị + cập nhật report"]
-  RENDER --> E([End])
+  R2 --> V2["UI refresh graph + report<br/>/api/graph/full + /api/graph/health"]
+  V2 --> E
 ```
 
-Biểu đồ nhấn mạnh chu trình demo gồm hai pha tách bạch: (1) **ingest** để tạo node/relationship và (2) **analyze** để tính điểm/gán nhãn. Trên UI hiện tại, thao tác “Tạo / Link” gọi `/api/graph/link-partial` (kể cả khi nhập đủ 3 trường), sau đó UI **tải lại trang** để chạy lại pipeline khởi động. Ở bước load/refresh, frontend tự động gọi `/api/graph/analyze` trước nhằm cập nhật `riskScore/verdict`, rồi mới gọi `/api/graph/full` (và `/api/graph/health`) để vẽ đồ thị và hiển thị trạng thái. Cách tổ chức này giúp kết quả trực quan hóa luôn phản ánh đúng nhãn/điểm mới nhất, đồng thời vẫn cho phép dùng `/api/graph/link` như một endpoint “bắt buộc đủ 3 trường” khi kiểm thử bằng công cụ bên ngoài.
+Biểu đồ nhấn mạnh chu trình demo gồm hai pha tách bạch: (1) **ingest** để tạo node/relationship và (2) **analyze** để tính điểm/gán nhãn. Sau khi ingest, UI có thể gọi `/api/graph/full` để vẽ “graph ban đầu” (chưa/ít gắn nhãn), sau đó **chỉ khi có hành động Analyze** thì backend mới chạy chấm điểm và ghi `riskScore/verdict` lên Neo4j (`SET riskScore, verdict`). Cuối cùng, UI **refresh** lại graph/report bằng cách gọi lại `/api/graph/full` và `/api/graph/health` để hiển thị màu/verdict đúng theo kết quả mới.
+
+Ghi chú triển khai: trong phiên bản hiện tại, bước Analyze có thể được kích hoạt **tự động khi người dùng tải/refresh trang** (tương đương “bấm Analyze” trong kịch bản demo). Vì vậy, cùng một sơ đồ vẫn mô tả đúng bản chất: phải có một “tác nhân kích hoạt” để `/api/graph/analyze` chạy, sau đó UI lấy dữ liệu mới nhất để render.
 
 ### 3.6 Sơ đồ luồng dữ liệu (Data Flow)
 
