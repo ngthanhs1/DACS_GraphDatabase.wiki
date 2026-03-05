@@ -51,6 +51,7 @@
 - Hình 3.5: Activity diagram demo
 - Hình 3.6: Sơ đồ luồng dữ liệu (DFD)
 - Hình 4.1: Kiến trúc 3 tầng
+- Hình 4.2: Mô hình đồ thị tổng thể Email–URL–IP
 - Hình 6.1: Pattern detection flow
 - Hình 7.1: Screenshot UI graph (trước analyze)
 - Hình 7.2: Minh họa dữ liệu demo sau ingest (trước analyze)
@@ -985,6 +986,8 @@ Kiến trúc 3 tầng:
 
 #### 4.1.1 Sơ đồ kiến trúc (minh họa)
 
+> **Hình 4.1**: Kiến trúc tổng thể 3 tầng (Frontend – Spring Boot API – Neo4j).
+
 ```mermaid
 flowchart LR
   subgraph Client
@@ -1002,6 +1005,8 @@ flowchart LR
   API --> SVC
   SVC <--> |Bolt + Cypher| DB
 ```
+
+Sơ đồ thể hiện kiến trúc tối giản nhưng đúng trọng tâm của đồ án: frontend chịu trách nhiệm tương tác và trực quan hoá, backend Spring Boot cung cấp REST API, còn Neo4j lưu trữ và truy vấn dữ liệu đồ thị. Dữ liệu trao đổi giữa UI và backend là JSON qua HTTP; các thao tác với CSDL đồ thị được service thực thi bằng Cypher thông qua driver (Bolt). Cách tách tầng này giúp phần hiển thị (D3.js) không phụ thuộc vào chi tiết truy vấn, đồng thời dễ kiểm thử API bằng curl/Postman. Ngoài ra, việc gom logic truy vấn vào `GraphQueryService` giúp quản lý nhất quán các rule (triad-gating, shared URL/shared IP) và tránh trùng lặp logic ở nhiều nơi.
 
 #### 4.1.2 Nguyên tắc thiết kế
 
@@ -1035,12 +1040,16 @@ Trong triển khai hiện tại, `riskScore` và `verdict` là properties đư�
 
 #### 4.2.3 Sơ đồ Graph tổng thể
 
+> **Hình 4.2**: Mô hình đồ thị tổng thể trong đồ án (Email–URL–IPAddress) và các relationship chính.
+
 ```mermaid
 flowchart LR
   E[Email] -->|CONTAINS_LINK| U[URL]
   E -->|SENT_FROM| I[IPAddress]
   U -->|HOSTED_BY| I
 ```
+
+Hình minh họa cấu trúc cốt lõi mà nhóm sử dụng để demo “quan hệ là trung tâm”: Email liên kết tới URL và IP nguồn, đồng thời URL được ánh xạ tới IP hosting. Với mô hình này, các truy vấn truy vết (Email → URL → IP) và các pattern dùng chung (shared URL/shared IP) có thể biểu diễn trực tiếp bằng Cypher. Ba loại relationship được chọn vừa đủ để tạo ngữ cảnh triad phục vụ triad-gating, giúp hệ thống tránh kết luận khi dữ liệu chưa đầy đủ. Khi cần mở rộng về sau, mô hình vẫn cho phép thêm node/relationship mới (ví dụ Domain, ASN, UserAgent) mà không phá vỡ cấu trúc hiện có.
 
 #### 4.2.4 Từ điển dữ liệu (Data Dictionary)
 
@@ -1122,6 +1131,18 @@ Một URL đáng nghi khi nhiều Email cùng `CONTAINS_LINK` tới URL đó.
   - `0 < score < 60` → `SUSPICIOUS`
   - `score = 0` → `SAFE`
 
+#### 4.3.5 Hai nhóm API phân tích (để tránh hiểu nhầm)
+
+Hệ thống có hai nhóm API phân tích với mục đích khác nhau:
+
+1) **Phân tích tổng quan (phục vụ tô màu UI)**: `GET /api/graph/analyze`
+- Gán `riskScore` (0–100) và `verdict` (SAFE/SUSPICIOUS/FRAUD/UNKNOWN) lên node trong Neo4j.
+- Áp dụng triad-gating: chưa đủ triad → UNKNOWN.
+
+2) **Phân tích chi tiết (phục vụ thống kê/diễn giải)**: `GET /api/graph/analysis/email-risk|url-risk|ip-risk`
+- Trả về `riskScore`, `riskLevel`, `indicators` (nhãn tiếng Việt) dựa trên số lượng liên kết.
+- Nhóm này chủ yếu phục vụ báo cáo và quan sát nhanh, không nhằm thay thế quy ước verdict của `/api/graph/analyze`.
+
 #### 4.3.6 Bảng chấm điểm và giả mã (pseudocode)
 
 **A) Thành phần điểm cho Email (đúng theo triển khai)**
@@ -1162,18 +1183,6 @@ for each Email e:
 ```
 
 Ghi chú: URL và IP trong `/api/graph/analyze` đang dùng rule tối giản (shared → 30) để phục vụ tô màu trực quan; chi tiết thống kê nằm ở nhóm `/api/graph/analysis/*`.
-
-#### 4.3.5 Hai nhóm API phân tích (để tránh hiểu nhầm)
-
-Hệ thống có hai nhóm API phân tích với mục đích khác nhau:
-
-1) **Phân tích tổng quan (phục vụ tô màu UI)**: `GET /api/graph/analyze`
-- Gán `riskScore` (0–100) và `verdict` (SAFE/SUSPICIOUS/FRAUD/UNKNOWN) lên node trong Neo4j.
-- Áp dụng triad-gating: chưa đủ triad → UNKNOWN.
-
-2) **Phân tích chi tiết (phục vụ thống kê/diễn giải)**: `GET /api/graph/analysis/email-risk|url-risk|ip-risk`
-- Trả về `riskScore`, `riskLevel`, `indicators` (nhãn tiếng Việt) dựa trên số lượng liên kết.
-- Nhóm này chủ yếu phục vụ báo cáo và quan sát nhanh, không nhằm thay thế quy ước verdict của `/api/graph/analyze`.
 
 ### 4.4 Thiết kế giao diện trực quan
 
