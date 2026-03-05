@@ -49,6 +49,7 @@
 - Hình 3.2: Sequence ingest
 - Hình 3.3: Sequence analyze
 - Hình 3.4: Activity diagram demo
+- Hình 3.5: Sơ đồ luồng dữ liệu (DFD)
 - Hình 4.1: Kiến trúc 3 tầng
 - Hình 6.1: Pattern detection flow
 - Hình 7.1: Screenshot UI graph (trước analyze)
@@ -254,6 +255,7 @@ Hạn chế:
 Vì vậy, cách tiếp cận phù hợp trong đồ án là: dùng Graph DB để minh họa và khai thác quan hệ/pattern; các thống kê/report ở mức demo có thể làm trên dữ liệu graph trả ra từ API.
 
 #### 1.2.5 Graph Database và yêu cầu bài toán “quan hệ là trung tâm”
+
 Đối với bài toán gian lận/phishing, tín hiệu quan trọng thường không nằm ở thuộc tính đơn lẻ của một thực thể (ví dụ chỉ nhìn vào một email “lạ”), mà nằm ở **bối cảnh quan hệ** và **cấu trúc liên kết** của nó trong mạng lưới dữ liệu. Nói cách khác, cần nhìn “đường đi” và “mô-típ” (pattern) giữa các thực thể như **Email – URL – IPAddress** để nhận ra dấu hiệu bất thường.
 
 Một số dạng tín hiệu điển hình gồm:
@@ -320,7 +322,10 @@ Về thực hành triển khai (định hướng), để đảm bảo tính nh�
 - **Chuẩn hoá định danh node** (ID theo prefix như `Email:<value>`) để thống nhất “một thực thể – một node”.
 - **Dùng `MERGE`** cho ingest để hạn chế trùng lặp và giúp kịch bản demo có thể chạy lặp.
 - **Tạo constraint/index** cho `id` khi triển khai thực tế (production) để vừa chống trùng vừa tăng tốc truy vấn theo định danh [2], [4].
+
 #### 1.3.2 Các lệnh Cypher cơ bản
+
+**Cypher** là ngôn ngữ truy vấn dành cho Neo4j, cho phép mô tả trực quan node, relationship và các pattern trên đồ thị; phù hợp cho việc minh họa, học tập và nghiên cứu trong phạm vi đồ án [2].
 
 - `CREATE`: tạo node/relationship.
 - `MERGE`: tạo nếu chưa có (tránh trùng).
@@ -349,7 +354,6 @@ Cypher cho phép mô tả trực quan pattern cần tìm [2]. Trong Cypher, “p
 - Mở rộng số bước (multi-hop) bằng cách nối thêm quan hệ, giúp truy vết/khai thác “đường đi” tự nhiên hơn.
 
 Trong đồ án, cách viết truy vấn theo pattern đặc biệt hữu ích để (i) truy vết chuỗi Email–URL–IP (triad), và (ii) phát hiện pattern dùng chung như shared URL/shared IP thông qua đếm số node liên quan. Ví dụ truy vết chuỗi **Email → URL → IP**:
-
 
 ```cypher
 MATCH (e:Email)-[:CONTAINS_LINK]->(u:URL)-[:HOSTED_BY]->(i:IPAddress)
@@ -397,6 +401,7 @@ RETURN e.value, hasTriad;
 ```
 
 #### 1.3.5 Neo4j: ACID, giao dịch và ý nghĩa với dữ liệu quan hệ
+
 Trong Neo4j, các thao tác ghi/đọc đều có thể được thực hiện trong **giao dịch (transaction)** theo mô hình **ACID** [1]. Với dữ liệu đồ thị, transaction đặc biệt quan trọng vì một “ngữ cảnh” thường không chỉ là một dòng dữ liệu, mà là **một cụm node + nhiều relationship** cần được tạo/cập nhật đồng bộ.
 
 Liên hệ trực tiếp với đồ án, ACID mang lại các lợi ích thực tế sau:
@@ -420,7 +425,6 @@ Trong triển khai Spring Boot, transaction thường được quản lý ở t�
 - Driver (Bolt) giúp ứng dụng backend gửi query Cypher và nhận kết quả.
 - Index/constraint giúp tăng tốc truy vấn theo thuộc tính và đảm bảo không trùng.
 
-
 > **Hình 1.3 (gợi ý)**: Sơ đồ “Spring Boot → Bolt Driver → Neo4j” và các lớp (Controller/Service/DB).
 
 ```mermaid
@@ -434,6 +438,7 @@ flowchart LR
   S --> C
   C --> UI
 ```
+
 #### 1.3.7 Property Graph và RDF (tham khảo mở rộng)
 
 Hai mô hình dữ liệu đồ thị phổ biến:
@@ -521,7 +526,6 @@ Trong thực tế, một chiến dịch phishing có thể có nhiều biến th
 Đây là lý do nhóm chúng em chọn Graph Database: truy vấn và giải thích các liên kết sẽ trực quan hơn.
 
 #### 2.1.2 Phạm vi bài toán trong đồ án
-
 
 Phạm vi đồ án được giới hạn để phục vụ mục tiêu học tập và demo:
 - Chỉ mô hình hóa 3 loại node: `Email`, `URL`, `IPAddress`.
@@ -696,6 +700,7 @@ Khi người dùng gọi ingest nhiều lần với cùng Email/URL/IP, hệ th�
 - Không tạo trùng relationship.
 
 #### 2.7.2 Dữ liệu rời rạc (orphan nodes)
+
 **Orphan nodes** là các node (Email/URL/IPAddress) tồn tại trên graph nhưng **thiếu một hoặc nhiều relationship cần thiết** để tạo thành ngữ cảnh tối thiểu (triad). Tình huống này thường xảy ra trong demo khi:
 
 - Người dùng gọi `/api/graph/link-partial` với **1–2 tham số** (ví dụ chỉ Email+URL hoặc chỉ URL+IP).
@@ -868,6 +873,8 @@ flowchart TB
 
 #### 3.4.1 Sequence: Ingest (tạo dữ liệu)
 
+> **Hình 3.2**: Biểu đồ tuần tự (Sequence) cho luồng ingest – thêm dữ liệu Email/URL/IP vào Neo4j qua API.
+
 ```mermaid
 sequenceDiagram
   actor User
@@ -885,7 +892,11 @@ sequenceDiagram
   API-->>FE: Response
 ```
 
+Sơ đồ cho thấy luồng xử lý ingest theo kiểu **request/response đồng bộ**: người dùng nhập dữ liệu trên UI, frontend gọi endpoint `/api/graph/link` hoặc `/api/graph/link-partial`, sau đó tầng controller chỉ đóng vai trò nhận request và chuyển tiếp logic cho service. Tầng `GraphQueryService` chịu trách nhiệm chuẩn hoá tham số và xây dựng các câu lệnh Cypher, rồi thực thi trên Neo4j. Việc dùng `MERGE` giúp ingest có tính **idempotent** (gọi lặp không tạo trùng node/relationship), phù hợp cho kịch bản demo chạy nhiều lần. Trường hợp gọi `link-partial` có thể tạo dữ liệu chưa đủ triad, vì vậy các bước phân tích tiếp theo (Analyze) sẽ áp dụng triad-gating để tránh kết luận khi thiếu ngữ cảnh.
+
 #### 3.4.2 Sequence: Analyze (chấm điểm + gán nhãn)
+
+> **Hình 3.3**: Biểu đồ tuần tự (Sequence) cho luồng analyze – chấm điểm rủi ro và gán nhãn (verdict) trên Neo4j.
 
 ```mermaid
 sequenceDiagram
@@ -907,23 +918,29 @@ sequenceDiagram
   API-->>FE: nodes + links (đã có verdict/score)
 ```
 
+Sơ đồ mô tả cơ chế phân tích theo hướng **rule-based** chạy trên graph: frontend gọi `/api/graph/analyze` (thường tự động khi tải/refresh), controller chuyển xử lý cho service và service thực thi các truy vấn `MATCH/OPTIONAL MATCH` để lấy bối cảnh quan hệ phục vụ tính điểm. Sau khi tính `riskScore` và suy ra `verdict`, backend ghi ngược thuộc tính này lên node trong Neo4j (`SET riskScore, verdict`) để UI/report có thể dùng lại mà không cần tính lại ở phía client. Nhờ vậy, bước `GET /api/graph/full` ngay sau đó trả về `nodes + links` đã “được gắn nhãn”, giúp trực quan hoá theo màu/verdict nhất quán. Với các thực thể chưa đủ triad, analyze sẽ giữ `UNKNOWN` để tránh kết luận khi thiếu ngữ cảnh.
+
 ### 3.5 Biểu đồ hoạt động (Activity Diagram)
 
 Biểu đồ hoạt động mô tả luồng thao tác chính của người dùng khi demo:
 
+> **Hình 3.4**: Biểu đồ hoạt động (Activity) cho kịch bản demo – từ ingest dữ liệu đến analyze và hiển thị đồ thị.
+
 ```mermaid
 flowchart TD
-  S([Start]) --> I[Nhập email/url/ip]
-  I --> L{Đủ 3 trường?}
-  L -- Có --> A1[Gọi /api/graph/link]
-  L -- Không --> A2[Gọi /api/graph/link-partial]
-  A1 --> R1[Neo4j MERGE node + relationship]
+  S([Start]) --> I["Nhập email/url/ip"]
+  I --> L{"Đủ 3 trường?"}
+  L -- "Có" --> A1["Gọi /api/graph/link"]
+  L -- "Không" --> A2["Gọi /api/graph/link-partial"]
+  A1 --> R1["Neo4j MERGE node + relationship"]
   A2 --> R1
-  R1 --> AN[Gọi /api/graph/analyze (UI tự động khi load/refresh)]
-  AN --> R2[Neo4j SET riskScore + verdict]
-  R2 --> V[UI gọi /api/graph/full để vẽ graph]
+  R1 --> AN["Gọi /api/graph/analyze (UI tự động khi load/refresh)"]
+  AN --> R2["Neo4j SET riskScore + verdict"]
+  R2 --> V["UI gọi /api/graph/full để vẽ đồ thị"]
   V --> E([End])
 ```
+
+Biểu đồ nhấn mạnh chu trình demo gồm hai pha tách bạch: (1) **ingest** để tạo node/relationship và (2) **analyze** để tính điểm/gán nhãn. Nhánh rẽ “đủ 3 trường” giúp phân biệt trường hợp ingest đầy đủ (`/link`) và ingest một phần (`/link-partial`), từ đó lý giải vì sao có thể xuất hiện dữ liệu rời rạc (orphan). Sau khi `MERGE` dữ liệu vào Neo4j, UI gọi analyze để cập nhật `riskScore/verdict`, rồi mới lấy `/full` để vẽ lại đồ thị theo trạng thái mới. Cách tổ chức này giúp người xem dễ theo dõi: dữ liệu được tạo trước, kết luận được sinh sau, và trực quan hoá phản ánh đúng kết quả phân tích.
 
 ### 3.6 Sơ đồ luồng dữ liệu (Data Flow)
 
@@ -933,14 +950,18 @@ flowchart TD
 2) **Analyze**: Client gọi analyze → Backend truy vấn thống kê lân cận + triad → Neo4j cập nhật thuộc tính verdict/score.
 3) **Visualize**: Client gọi full graph → Backend trả JSON nodes/links → D3 hiển thị.
 
+> **Hình 3.5**: Sơ đồ luồng dữ liệu (DFD) mức khái quát – dữ liệu đi từ người dùng qua API tới Neo4j và quay lại UI.
+
 ```mermaid
 flowchart LR
-  U[User] --> FE[Frontend]
-  FE -->|Input: email/url/ip| API[REST API]
-  API -->|MERGE/MATCH/SET| DB[(Neo4j)]
-  DB -->|Nodes/Links + Properties| API
-  API -->|JSON| FE
+  U["Người dùng"] --> FE["Frontend"]
+  FE -->|"Input: email/url/ip"| API["REST API"]
+  API -->|"MERGE/MATCH/SET"| DB[("Neo4j")]
+  DB -->|"Nodes/Links + Properties"| API
+  API -->|"JSON"| FE
 ```
+
+Sơ đồ cho thấy Neo4j đóng vai trò **nguồn dữ liệu trung tâm** cho cả ingest lẫn analyze, trong khi frontend chỉ giao tiếp qua REST API. Backend chuyển đổi input thành các thao tác Cypher (MERGE/MATCH/SET) và chuẩn hoá đầu ra thành JSON để UI render. Việc “ghi thuộc tính phân tích” (score/verdict) trực tiếp lên node giúp vòng lặp visualize đơn giản: UI chỉ cần lấy `/full` là có đủ thông tin để tô màu và hiển thị chi tiết.
 
 ### 3.7 Ràng buộc và yêu cầu phi chức năng (bổ sung)
 
@@ -1255,8 +1276,6 @@ Controller chính: `GraphController` với nhóm endpoint `/api/graph/*`.
 
 ### 5.1.5 Cấu trúc mã nguồn (tóm tắt)
 
-### 5.1.5 Cấu trúc mã nguồn (tóm tắt)
-
 Trong repo, phiên bản chạy demo nằm trong `complete/`. Cấu trúc quan trọng (khớp code hiện tại):
 
 ```text
@@ -1287,6 +1306,7 @@ complete/
 │       └── (thư mục hỗ trợ validation input)
 └── src/main/resources/
   ├── application.properties
+  ├── dl.md
   └── static/
     ├── index.html
     ├── report.html
@@ -1300,7 +1320,6 @@ complete/
 - `GraphController` + `GraphQueryService`: ingest/analyze/full graph/layout (nhóm `/api/graph/*`).
 - `Email/Url/IPAddress*`: CRUD và mô hình node tương ứng.
 - `static/`: giao diện D3 (graph) và trang report.
-
 
 ### 5.2 Cài đặt Neo4j
 
@@ -1529,6 +1548,22 @@ Vì đồ án mang tính minh họa, phần đánh giá tập trung vào:
 
 > Bảng 6.1 (điền trong Word): số lượng node/relationship theo từng lần ingest và thời gian phản hồi (ms) của `/api/graph/full` và `/api/graph/analyze`.
 
+**Bảng 6.1. Thống kê theo từng lần ingest và thời gian phản hồi API**
+
+Mục đích: ghi lại (i) quy mô đồ thị sau mỗi kịch bản ingest và (ii) thời gian phản hồi (ms) của 2 endpoint phục vụ trực quan hoá và phân tích.
+
+| Lần ingest | Kịch bản ingest (mô tả ngắn) | #Email | #URL | #IPAddress | Tổng node | #CONTAINS_LINK | #SENT_FROM | #HOSTED_BY | Tổng relationship | `/api/graph/full` (ms) | `/api/graph/analyze` (ms) | Ghi chú |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 |  |  |  |  |  |  |  |  |  |  |  |  |
+| 2 |  |  |  |  |  |  |  |  |  |  |  |  |
+| 3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| 4 |  |  |  |  |  |  |  |  |  |  |  |  |
+| 5 |  |  |  |  |  |  |  |  |  |  |  |  |
+
+Gợi ý cách điền:
+- Số lượng node/relationship có thể lấy từ Neo4j Browser (các truy vấn `MATCH (n:Email) RETURN count(n)`, …) hoặc từ endpoint health/statistics nếu nhóm có dùng.
+- Thời gian phản hồi (ms) đo bằng cách gọi API nhiều lần và lấy trung bình (ví dụ dùng `curl` + đo thời gian), tránh lấy 1 lần đơn lẻ.
+
 ### 6.6 Chất lượng dữ liệu và rủi ro hiểu sai
 
 Trong thực tế, dữ liệu phishing có thể nhiễu:
@@ -1612,7 +1647,7 @@ Mục tiêu của bước này là tạo các cấu trúc đặc trưng:
 
 > **Hình 7.2 (minh họa)**: Dữ liệu demo sau ingest (KS1–KS4), trước khi analyze. Nhóm có thể thay ảnh minh họa bằng screenshot UI thật khi hoàn thiện báo cáo.
 
-![Hình 7.2: Minh họa dữ liệu demo sau ingest (trước analyze)](assets/hinh-7-2.svg)
+![Hình 7.2: Minh họa dữ liệu demo sau ingest (trước analyze)](assets/hinh-7-2.png)
 
 #### 7.4.1 Kịch bản 1: Tạo một triad tối thiểu
 
@@ -1757,7 +1792,7 @@ Kịch bản quan sát trên UI (gợi ý trình bày):
 
 > **Hình 7.4 (minh họa)**: Minh họa cụm shared URL/shared IP sau analyze (phục vụ chèn hình vào Word). Nếu nhóm có screenshot UI thật, có thể thay ảnh minh họa này bằng screenshot.
 
-![Hình 7.4: Minh họa cụm shared URL/shared IP (sau analyze)](assets/hinh-7-4.svg)
+![Hình 7.4: Minh họa cụm shared URL/shared IP (sau analyze)](assets/hinh-7-4.png)
 
 Nếu cần đối chiếu dữ liệu thô mà UI đang dùng:
 
