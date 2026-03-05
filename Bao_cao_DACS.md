@@ -48,8 +48,8 @@
 - Hình 3.1: Use case tổng quan
 - Hình 3.2: Sequence ingest
 - Hình 3.3: Sequence analyze
-- Hình 3.4: Activity diagram demo
-- Hình 3.5: Sơ đồ luồng dữ liệu (DFD)
+- Hình 3.5: Activity diagram demo
+- Hình 3.6: Sơ đồ luồng dữ liệu (DFD)
 - Hình 4.1: Kiến trúc 3 tầng
 - Hình 6.1: Pattern detection flow
 - Hình 7.1: Screenshot UI graph (trước analyze)
@@ -924,23 +924,25 @@ Sơ đồ mô tả cơ chế phân tích theo hướng **rule-based** chạy tr�
 
 Biểu đồ hoạt động mô tả luồng thao tác chính của người dùng khi demo:
 
-> **Hình 3.4**: Biểu đồ hoạt động (Activity) cho kịch bản demo – từ ingest dữ liệu đến analyze và hiển thị đồ thị.
+> **Hình 3.5**: Biểu đồ hoạt động (Activity) cho kịch bản demo – tạo dữ liệu, tự động analyze khi tải lại và hiển thị đồ thị/report.
 
 ```mermaid
 flowchart TD
-  S([Start]) --> I["Nhập email/url/ip"]
-  I --> L{"Đủ 3 trường?"}
-  L -- "Có" --> A1["Gọi /api/graph/link"]
-  L -- "Không" --> A2["Gọi /api/graph/link-partial"]
-  A1 --> R1["Neo4j MERGE node + relationship"]
+  S([Start]) --> I[Nhập email/url/ip]
+  I --> L{Đủ 3 trường?}
+  L -- Có --> A1[Gọi /api/graph/link (tuỳ chọn qua curl/Postman)]
+  L -- Không --> A2[Gọi /api/graph/link-partial (UI dùng mặc định)]
+  A1 --> R1[Neo4j MERGE node + relationship]
   A2 --> R1
-  R1 --> AN["Gọi /api/graph/analyze (UI tự động khi load/refresh)"]
-  AN --> R2["Neo4j SET riskScore + verdict"]
-  R2 --> V["UI gọi /api/graph/full để vẽ đồ thị"]
-  V --> E([End])
+  R1 --> RE[UI tải lại trang / refresh]
+  RE --> AN[Gọi /api/graph/analyze (tự động khi load/refresh)]
+  AN --> R2[Neo4j SET riskScore + verdict]
+  R2 --> V[UI gọi /api/graph/full + /api/graph/health]
+  V --> RENDER[Vẽ đồ thị + cập nhật report]
+  RENDER --> E([End])
 ```
 
-Biểu đồ nhấn mạnh chu trình demo gồm hai pha tách bạch: (1) **ingest** để tạo node/relationship và (2) **analyze** để tính điểm/gán nhãn. Nhánh rẽ “đủ 3 trường” giúp phân biệt trường hợp ingest đầy đủ (`/link`) và ingest một phần (`/link-partial`), từ đó lý giải vì sao có thể xuất hiện dữ liệu rời rạc (orphan). Sau khi `MERGE` dữ liệu vào Neo4j, UI gọi analyze để cập nhật `riskScore/verdict`, rồi mới lấy `/full` để vẽ lại đồ thị theo trạng thái mới. Cách tổ chức này giúp người xem dễ theo dõi: dữ liệu được tạo trước, kết luận được sinh sau, và trực quan hoá phản ánh đúng kết quả phân tích.
+Biểu đồ nhấn mạnh chu trình demo gồm hai pha tách bạch: (1) **ingest** để tạo node/relationship và (2) **analyze** để tính điểm/gán nhãn. Trên UI hiện tại, thao tác “Tạo / Link” gọi `/api/graph/link-partial` (kể cả khi nhập đủ 3 trường), sau đó UI **tải lại trang** để chạy lại pipeline khởi động. Ở bước load/refresh, frontend tự động gọi `/api/graph/analyze` trước nhằm cập nhật `riskScore/verdict`, rồi mới gọi `/api/graph/full` (và `/api/graph/health`) để vẽ đồ thị và hiển thị trạng thái. Cách tổ chức này giúp kết quả trực quan hóa luôn phản ánh đúng nhãn/điểm mới nhất, đồng thời vẫn cho phép dùng `/api/graph/link` như một endpoint “bắt buộc đủ 3 trường” khi kiểm thử bằng công cụ bên ngoài.
 
 ### 3.6 Sơ đồ luồng dữ liệu (Data Flow)
 
@@ -950,7 +952,7 @@ Biểu đồ nhấn mạnh chu trình demo gồm hai pha tách bạch: (1) **ing
 2) **Analyze**: Client gọi analyze → Backend truy vấn thống kê lân cận + triad → Neo4j cập nhật thuộc tính verdict/score.
 3) **Visualize**: Client gọi full graph → Backend trả JSON nodes/links → D3 hiển thị.
 
-> **Hình 3.5**: Sơ đồ luồng dữ liệu (DFD) mức khái quát – dữ liệu đi từ người dùng qua API tới Neo4j và quay lại UI.
+> **Hình 3.6**: Sơ đồ luồng dữ liệu (DFD) mức khái quát – dữ liệu đi từ người dùng qua API tới Neo4j và quay lại UI.
 
 ```mermaid
 flowchart LR
