@@ -1100,36 +1100,64 @@ Hình minh họa cấu trúc cốt lõi mà nhóm sử dụng để demo “quan
 
 ### 4.3 Thiết kế thuật toán phân tích rủi ro (rule-based)
 
+Mục tiêu của thuật toán trong đồ án là **gán nhãn rủi ro để phục vụ trực quan hoá** (tô màu node, hiển thị trạng thái trong report) thay vì “chẩn đoán gian lận” theo nghĩa tuyệt đối. Do đó, thuật toán được thiết kế theo hướng:
+
+- **Đơn giản, giải thích được**: mỗi thành phần điểm tương ứng một dấu hiệu quan sát được từ cấu trúc đồ thị.
+- **Thận trọng khi thiếu ngữ cảnh** (triad-gating): nếu một thực thể chưa có đủ quan hệ tối thiểu, hệ thống giữ `verdict=UNKNOWN` để tránh kết luận từ dữ liệu rời rạc.
+- **Có tính bền vững**: kết quả `riskScore`/`verdict` được **ghi trực tiếp lên node** trong Neo4j để UI chỉ cần gọi `/api/graph/full` là có dữ liệu “đã gắn nhãn”.
+
+Trong triển khai, `GET /api/graph/analyze` (hàm `analyzeRisk()`) thực hiện **3 lượt phân tích** và cập nhật cho cả 3 loại node: `Email`, `IPAddress`, `URL`.
+
 #### 4.3.1 Nguyên tắc chấm điểm
 
-Điểm rủi ro được suy ra từ quan hệ:
-- Có URL trong email
-- Có IP nguồn
-- Shared URL / Shared IP (dùng chung)
+Với rule-based, “điểm rủi ro” được suy ra từ các **mối quan hệ cục bộ** quanh node. Ý tưởng cốt lõi là: các mối liên hệ **lặp lại theo cụm** (nhiều Email dùng chung IP hoặc cùng trỏ tới một URL) thường là dấu hiệu của chiến dịch spam/phishing; ngược lại, một liên kết đơn lẻ và không đủ ngữ cảnh thì không nên kết luận.
+
+Các thành phần điểm (đúng theo triển khai) gồm:
+
+- Dấu hiệu **có URL** trong Email (`CONTAINS_LINK`).
+- Dấu hiệu **có IP nguồn** (`SENT_FROM`).
+- Dấu hiệu **shared IP**: tồn tại IP mà nhiều Email cùng gửi từ đó.
+- Dấu hiệu **shared URL**: tồn tại URL mà nhiều Email cùng trỏ tới.
 
 **Triad-gating (ngữ cảnh tối thiểu)**
-- Chỉ tính điểm khi Email tham gia đủ triad.
 
-Trong code, triad của Email được kiểm tra bằng điều kiện tồn tại đồng thời:
+Thay vì chấm điểm ngay khi có một quan hệ lẻ, hệ thống yêu cầu một Email (hoặc một URL/IP) phải “tham gia đủ tam giác” Email–URL–IP thì mới kết luận. Trong code, triad của Email được kiểm tra bằng điều kiện tồn tại đồng thời:
+
 - Email có `CONTAINS_LINK` tới một URL.
 - Email có `SENT_FROM` tới một IP.
-- URL đó `HOSTED_BY` đúng IP mà Email gửi từ.
+- URL đó có quan hệ `HOSTED_BY` đúng IP mà Email gửi từ.
+
+Nếu `hasTriad=false` thì điểm bị ép về 0 và `verdict=UNKNOWN` (kể cả khi có các cạnh đơn lẻ). Cách làm này giúp giảm dương tính giả khi dữ liệu mới chỉ được nhập một phần (ví dụ chỉ có Email→URL nhưng chưa có IP, hoặc URL chưa được gắn host).
 
 #### 4.3.2 Phát hiện shared IP
 
-Một IP đáng nghi khi nhiều Email cùng `SENT_FROM` về IP đó.
+Một IP được xem là “shared” khi có **từ 2 Email trở lên** cùng có cạnh `SENT_FROM` trỏ về IP đó. Trong triển khai của `/api/graph/analyze`, shared IP được dùng theo hai cách:
+
+- Với **Email**: nếu trong tập IP của Email tồn tại IP thỏa `COUNT { (ip)<-[:SENT_FROM]-(:Email) } > 1` thì Email được cộng thêm điểm shared IP (+30).
+- Với **IPAddress**: nếu `emailCount > 1` (số Email gửi từ IP lớn hơn 1) và đồng thời `hasTriad=true` thì IP được gán `riskScore=30`; ngược lại giữ `riskScore=0`.
+
+Điểm nhấn ở đây là shared IP **không tự động kết luận** nếu thiếu triad: IP chỉ được gắn nhãn rõ ràng khi nó thật sự nằm trong bối cảnh Email–URL–IP hoàn chỉnh, tránh tình huống “nhiều Email dùng chung IP” nhưng không có bằng chứng liên kết tới URL/host.
 
 #### 4.3.3 Phát hiện shared URL
 
-Một URL đáng nghi khi nhiều Email cùng `CONTAINS_LINK` tới URL đó.
+Tương tự shared IP, một URL được xem là “shared” khi có **từ 2 Email trở lên** cùng có cạnh `CONTAINS_LINK` trỏ tới URL đó. Trong triển khai `/api/graph/analyze`:
+
+- Với **Email**: nếu trong tập URL của Email tồn tại URL thỏa `COUNT { (url)<-[:CONTAINS_LINK]-(:Email) } > 1` thì Email được cộng thêm điểm shared URL (+30).
+- Với **URL**: nếu `emailCount > 1` (URL được nhiều Email trỏ tới) và `hasTriad=true` thì URL được gán `riskScore=30`.
+
+Về mặt nghiệp vụ, shared URL gợi ý khả năng có một landing page/đích đến được nhiều Email sử dụng (dấu hiệu campaign). Tuy nhiên hệ thống vẫn giữ nguyên triad-gating để tránh kết luận từ URL đơn lẻ khi chưa biết URL đó có host ở đâu và có liên hệ với IP nguồn của Email hay không.
 
 #### 4.3.4 Phân loại verdict (khớp code)
 
-- Nếu chưa đủ triad: `verdict = UNKNOWN`, `score = 0`.
-- Nếu đủ triad:
-  - `score >= 60` → `FRAUD`
-  - `0 < score < 60` → `SUSPICIOUS`
-  - `score = 0` → `SAFE`
+Quy ước phân loại `verdict` được dùng thống nhất trong `/api/graph/analyze` (áp dụng cho Email, URL, IPAddress):
+
+- Nếu `hasTriad=false`: gán `riskScore=0` và `verdict=UNKNOWN`.
+- Nếu `hasTriad=true`:
+  - `riskScore >= 60` → `FRAUD`.
+  - `0 < riskScore < 60` → `SUSPICIOUS`.
+  - `riskScore = 0` → `SAFE`.
+
+Lưu ý theo đúng triển khai: với **URL** và **IPAddress** trong `/api/graph/analyze`, điểm hiện tại chỉ có mức 0 hoặc 30 (dựa trên shared + triad), vì vậy verdict thực tế thường rơi vào `UNKNOWN` hoặc `SUSPICIOUS` (không đạt ngưỡng `FRAUD`). Ngưỡng `FRAUD` chủ yếu dành cho node **Email**, nơi điểm tổng hợp được cộng từ nhiều yếu tố (+30/+20/+30/+30).
 
 #### 4.3.5 Hai nhóm API phân tích (để tránh hiểu nhầm)
 
@@ -1156,7 +1184,23 @@ Hệ thống có hai nhóm API phân tích với mục đích khác nhau:
 
 Chuẩn hóa: nếu tổng điểm > 100 thì cắt về 100.
 
-**B) Pseudocode tổng quan**
+**B) Thành phần điểm cho IPAddress trong `/api/graph/analyze` (đúng theo triển khai)**
+
+| Điều kiện | Điểm | Ghi chú |
+|---|---:|---|
+| `hasTriad=false` | 0 | `verdict=UNKNOWN` |
+| `hasTriad=true` và `emailCount > 1` | 30 | shared IP (nhiều Email gửi từ IP) |
+| `hasTriad=true` và `emailCount <= 1` | 0 | `verdict=SAFE` |
+
+**C) Thành phần điểm cho URL trong `/api/graph/analyze` (đúng theo triển khai)**
+
+| Điều kiện | Điểm | Ghi chú |
+|---|---:|---|
+| `hasTriad=false` | 0 | `verdict=UNKNOWN` |
+| `hasTriad=true` và `emailCount > 1` | 30 | shared URL (URL được nhiều Email trỏ tới) |
+| `hasTriad=true` và `emailCount <= 1` | 0 | `verdict=SAFE` |
+
+**D) Pseudocode tổng quan**
 
 ```text
 for each Email e:
