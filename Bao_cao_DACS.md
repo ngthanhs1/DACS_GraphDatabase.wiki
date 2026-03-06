@@ -1745,28 +1745,16 @@ Vì đồ án mang tính minh họa, phần đánh giá tập trung vào:
 3) **Độ ổn định khi tăng dữ liệu (mang tính quan sát)**
 - Tăng số Email trỏ cùng URL/IP và quan sát thay đổi score/verdict.
 
-> Bảng 6.1 (điền trong Word): số lượng node/relationship theo từng lần ingest và thời gian phản hồi (ms) của `/api/graph/full` và `/api/graph/analyze`.
+Thay vì đưa bảng thống kê chi tiết theo từng lần ingest, có thể trình bày phần thực nghiệm theo dạng **kịch bản + nhận xét** (phù hợp với đồ án minh hoạ), ví dụ:
 
-**Bảng 6.1. Thống kê theo từng lần ingest và thời gian phản hồi API**
+- Kịch bản 1: ingest đủ triad (Email–URL–IP) → chạy analyze → quan sát verdict/score.
+- Kịch bản 2: tăng dần số Email cùng trỏ một URL (shared URL) → quan sát thay đổi `riskScore/verdict`.
+- Kịch bản 3: tăng dần số Email cùng gửi từ một IP (shared IP) → quan sát thay đổi `riskScore/verdict`.
 
-Mục đích: ghi lại (i) quy mô đồ thị sau mỗi kịch bản ingest và (ii) thời gian phản hồi (ms) của 2 endpoint phục vụ trực quan hoá và phân tích.
-
-| Lần ingest | Kịch bản ingest (mô tả ngắn) | #Email | #URL | #IPAddress | Tổng node | #CONTAINS_LINK | #SENT_FROM | #HOSTED_BY | Tổng relationship | `/api/graph/full` (ms) | `/api/graph/analyze` (ms) | Ghi chú |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1 |  |  |  |  |  |  |  |  |  |  |  |  |
-| 2 |  |  |  |  |  |  |  |  |  |  |  |  |
-| 3 |  |  |  |  |  |  |  |  |  |  |  |  |
-| 4 |  |  |  |  |  |  |  |  |  |  |  |  |
-| 5 |  |  |  |  |  |  |  |  |  |  |  |  |
-
-Gợi ý cách điền:
-- Số lượng node/relationship có thể lấy từ Neo4j Browser (các truy vấn `MATCH (n:Email) RETURN count(n)`, …) hoặc từ endpoint health/statistics nếu nhóm có dùng.
-- Thời gian phản hồi (ms) đo bằng cách gọi API nhiều lần và lấy trung bình (ví dụ dùng `curl` + đo thời gian), tránh lấy 1 lần đơn lẻ.
-
-Gợi ý đo thời gian phản hồi (minh hoạ):
+Nếu cần có một chỉ số định lượng tối thiểu, có thể bổ sung **thời gian phản hồi** của 2 endpoint chính (`/api/graph/full`, `/api/graph/analyze`) và ghi trực tiếp vào đoạn mô tả (không cần bảng). Cách đo đơn giản (minh hoạ):
 
 ```bash
-# đo tổng thời gian (ms) cho 1 request
+# đo tổng thời gian cho 1 request
 curl -s -o /dev/null -w '%{time_total}\n' http://localhost:8080/api/graph/full
 curl -s -o /dev/null -w '%{time_total}\n' http://localhost:8080/api/graph/analyze
 ```
