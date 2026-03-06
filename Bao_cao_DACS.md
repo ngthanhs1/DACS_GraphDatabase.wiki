@@ -1546,6 +1546,10 @@ Nhận xét:
 - Kế hoạch truy vấn phụ thuộc vào index và join order.
 - Có thể sinh dữ liệu trung gian lớn.
 
+Phân tích thêm:
+- Ở RDBMS, quan hệ N–N (Email–URL, URL–IP) thường được hiện thực bằng **bảng trung gian**; do đó truy vết multi-hop sẽ kéo theo nhiều phép JOIN. Khi dữ liệu tăng, phần tốn kém không chỉ nằm ở “đọc bảng” mà còn ở **xử lý dữ liệu trung gian** (intermediate results) và chi phí sắp xếp/ghép (join algorithm: nested loop/hash join/merge join).
+- Với các truy vấn truy vết (đặc biệt khi không có điều kiện lọc đủ chọn lọc), kích thước dữ liệu trung gian có thể phình nhanh. Ngược lại, nếu có index tốt và truy vấn bắt đầu từ tập nhỏ (ví dụ lọc theo một Email cụ thể), RDBMS vẫn có thể chạy hiệu quả — điểm khác biệt là việc “đi theo quan hệ nhiều bước” thường không tự nhiên bằng pattern query.
+
 #### 6.1.2 Truy vấn bằng Traversal (Graph)
 
 Trong graph, truy vấn được biểu diễn trực tiếp bằng pattern và traversal theo cạnh.
@@ -1561,6 +1565,10 @@ Nhận xét:
 - Pattern thể hiện trực quan cấu trúc cần tìm.
 - Khi truy vấn tập trung vào một phần đồ thị, traversal thường chỉ duyệt các node/cạnh liên quan.
 
+Phân tích thêm:
+- Với Property Graph (Neo4j), relationship được lưu như cấu trúc liên kết, nên việc đi từ node sang hàng xóm (adjacent nodes) thường là thao tác “nhảy cạnh” (pointer-like traversal). Vì vậy, các truy vấn dạng **tìm pattern nhiều bước** (như Email→URL→IP) phù hợp với cách tổ chức dữ liệu của Graph DB.
+- Cypher cho phép mô tả trực tiếp pattern cần tìm, giúp câu truy vấn ngắn, dễ đọc và dễ mở rộng số bước liên kết. Trong bài toán minh hoạ, điều này đặc biệt hữu ích khi muốn so sánh các biến thể pattern (shared URL, shared IP, hub hosting) chỉ bằng cách thay đổi phần pattern/aggregation.
+
 #### 6.1.3 Nhận xét
 
 - JOIN thường sinh dữ liệu trung gian và phụ thuộc join order.
@@ -1570,23 +1578,93 @@ Từ góc nhìn độ phức tạp (mang tính lý thuyết):
 - JOIN phụ thuộc vào kích thước bảng và tính chọn lọc; khi nhiều JOIN, chi phí có thể tăng mạnh do intermediate results.
 - Traversal thường xấp xỉ theo số node/cạnh thực sự được duyệt: $O(V_{visited} + E_{visited})$.
 
+Kết luận trong phạm vi đồ án:
+- Bài toán demo được thiết kế theo hướng “**quan hệ là trung tâm**”, nên cách biểu diễn bằng graph và truy vấn bằng pattern giúp trình bày trực quan hơn và thuận tiện hơn khi giải thích. Chương 7 sẽ bổ sung thực nghiệm theo kịch bản để minh hoạ trực tiếp các pattern shared/triad trên dữ liệu demo.
+- Cần nhấn mạnh: phần này là **so sánh lý thuyết**. Trong thực tế, hiệu năng còn phụ thuộc cấu hình phần cứng, index/constraint, độ chọn lọc của truy vấn, và cách mô hình hoá dữ liệu.
+
 ### 6.2 Minh họa Pattern Detection trong đồ thị
 
 #### 6.2.1 Shared URL pattern
 
-Nhiều Email → cùng URL → gợi ý campaign.
+**Mô tả pattern**: nhiều Email cùng trỏ tới một URL (Email `CONTAINS_LINK` URL). Đây là tín hiệu thường gặp trong “campaign” (một landing page được phát tán qua nhiều email).
+
+**Truy vấn Cypher minh hoạ** (đếm số Email trỏ tới từng URL):
+
+```cypher
+MATCH (u:URL)<-[:CONTAINS_LINK]-(e:Email)
+RETURN u.value AS url, count(DISTINCT e) AS emailCount
+ORDER BY emailCount DESC;
+```
+
+Để lọc các URL “shared” theo ngưỡng (ví dụ ≥2):
+
+```cypher
+MATCH (u:URL)<-[:CONTAINS_LINK]-(e:Email)
+WITH u, count(DISTINCT e) AS emailCount
+WHERE emailCount >= 2
+RETURN u.value AS url, emailCount
+ORDER BY emailCount DESC;
+```
+
+**Diễn giải**: nếu `emailCount` tăng, URL này có khả năng là “đích đến chung”. Trong triển khai `/api/graph/analyze`, URL được gán điểm đơn giản (+30) khi vừa thỏa shared và **tham gia triad** (đủ ngữ cảnh), nhằm tránh kết luận khi URL chỉ xuất hiện rời rạc.
 
 #### 6.2.2 Shared IP pattern
 
-Nhiều Email → cùng IP → gợi ý hạ tầng spam.
+**Mô tả pattern**: nhiều Email cùng có `SENT_FROM` tới một IP. Đây là dấu hiệu hạ tầng gửi tập trung (có thể là máy chủ gửi mail, proxy hoặc botnet).
+
+**Truy vấn Cypher minh hoạ** (đếm số Email gửi từ từng IP):
+
+```cypher
+MATCH (i:IPAddress)<-[:SENT_FROM]-(e:Email)
+RETURN i.value AS ip, count(DISTINCT e) AS emailCount
+ORDER BY emailCount DESC;
+```
+
+Lọc các IP “shared” theo ngưỡng (ví dụ ≥2):
+
+```cypher
+MATCH (i:IPAddress)<-[:SENT_FROM]-(e:Email)
+WITH i, count(DISTINCT e) AS emailCount
+WHERE emailCount >= 2
+RETURN i.value AS ip, emailCount
+ORDER BY emailCount DESC;
+```
+
+**Diễn giải**: shared IP là tín hiệu mạnh để khoanh vùng “cụm gửi”. Tuy nhiên trong đồ án, shared IP chỉ được dùng để gán nhãn rõ ràng khi IP (hoặc Email liên quan) **nằm trong triad**; nếu thiếu cạnh URL–IP hoặc thiếu đầy đủ tam giác, hệ thống giữ `UNKNOWN` để tránh hiểu sai do dữ liệu nhập còn thiếu.
 
 #### 6.2.3 Hub IP pattern
 
-Nhiều URL host trên cùng IP → gợi ý hosting hub.
+**Mô tả pattern**: một IP host nhiều URL (`HOSTED_BY`). Trong thực tế, đây có thể là shared hosting hợp pháp hoặc cũng có thể là hạ tầng tập trung cho nhiều landing page độc hại.
+
+**Truy vấn Cypher minh hoạ** (đếm số URL host trên từng IP):
+
+```cypher
+MATCH (i:IPAddress)<-[:HOSTED_BY]-(u:URL)
+RETURN i.value AS ip, count(DISTINCT u) AS urlCount
+ORDER BY urlCount DESC;
+```
+
+Lọc IP có dấu hiệu hub theo ngưỡng (ví dụ ≥2):
+
+```cypher
+MATCH (i:IPAddress)<-[:HOSTED_BY]-(u:URL)
+WITH i, count(DISTINCT u) AS urlCount
+WHERE urlCount >= 2
+RETURN i.value AS ip, urlCount
+ORDER BY urlCount DESC;
+```
+
+**Diễn giải**: trong phạm vi demo, hub IP chủ yếu được dùng như một “góc nhìn bổ sung” để giải thích cấu trúc đồ thị. Triad-gating vẫn là điểm tựa để phân biệt “có ngữ cảnh” và “thiếu ngữ cảnh”.
 
 #### 6.2.4 Ý nghĩa phân tích
 
-Các pattern giúp giải thích “vì sao đáng nghi” dựa trên cấu trúc quan hệ.
+Các pattern ở trên cung cấp **bằng chứng theo cấu trúc liên kết** để trả lời câu hỏi: “vì sao một Email/URL/IP bị xem là đáng nghi?”. Điểm quan trọng của đồ án là không dừng ở việc trả về verdict, mà còn có thể diễn giải theo hướng:
+
+- Shared URL → gợi ý một campaign phát tán nhiều Email.
+- Shared IP → gợi ý hạ tầng gửi tập trung.
+- Hub IP → gợi ý hạ tầng hosting tập trung cho nhiều URL.
+
+Trong hệ thống demo, các pattern này được kết hợp với triad-gating để đảm bảo tính thận trọng: chỉ khi tồn tại tam giác Email–URL–IP thì mới gán nhãn rõ ràng, còn thiếu dữ liệu thì giữ `UNKNOWN`.
 
 Sơ đồ luồng phát hiện pattern (minh họa đúng tinh thần đồ án):
 
@@ -1621,23 +1699,38 @@ flowchart TD
 
 ### 6.3 Ưu điểm và hạn chế
 
-- Ưu điểm: truy vết/pattern trực quan, phù hợp demo.
-- Hạn chế: rule-based đơn giản, dữ liệu demo nhỏ; cần thêm dữ liệu/feature để gần thực tế.
+**Ưu điểm**
+- Truy vấn theo pattern ngắn gọn, đúng “ngữ nghĩa liên kết”, dễ trình bày trong báo cáo và thuyết trình.
+- Dễ giải thích kết quả: có thể chỉ trực tiếp trên đồ thị các cạnh liên quan (shared URL/IP, triad) dẫn đến verdict.
+- UI trực quan hoá giúp quan sát cụm nghi vấn nhanh hơn so với danh sách dạng bảng thuần.
+
+**Hạn chế (trong phạm vi demo)**
+- Thuật toán rule-based tối giản: chủ yếu minh hoạ shared + triad, chưa phản ánh đầy đủ các kỹ thuật chống phishing thực tế.
+- Dữ liệu demo nhỏ và “sạch”: chưa mô phỏng nhiễu thực tế (redirect, shortener, CDN, NAT, spoofed headers).
+- Chưa có cơ chế xác thực/ủy quyền và kiểm soát truy cập API ở mức production; do đó kết quả chỉ phù hợp cho môi trường demo.
 
 ### 6.4 Đánh giá theo các tiêu chí của đồ án
 
 1) **Tính phù hợp mô hình**
 - Mô hình Email–URL–IP đủ nhỏ để demo nhưng vẫn thể hiện rõ giá trị của quan hệ.
 
+Phân tích thêm: mô hình 3 thực thể + 3 relationship giúp bài toán có “xương sống” để mô tả multi-hop, shared pattern và triad-gating. Đồng thời, mô hình này dễ mở rộng thêm label/relationship mới trong tương lai mà không phá vỡ kiến trúc.
+
 2) **Khả năng giải thích**
 - Dựa vào shared URL/shared IP và triad, hệ thống có thể giải thích trực quan “vì sao đáng nghi”.
+
+Phân tích thêm: khả năng giải thích đến từ việc (i) kết quả `riskScore/verdict` được lưu trên node và (ii) UI/report hiển thị các lý do theo cấu trúc quan hệ. Điều này phù hợp với mục tiêu môn học DACS: ưu tiên sự rõ ràng và kiểm chứng được.
 
 3) **Khả năng mở rộng**
 - Có thể mở rộng thêm node/relationship (Domain, ASN, Recipient, Device…) mà không cần thiết kế lại toàn bộ schema như RDBMS.
 
+Phân tích thêm: với Graph DB, mở rộng thường là “thêm nhãn + thêm cạnh + thêm truy vấn pattern” thay vì phải thiết kế lại nhiều bảng trung gian. Tuy nhiên, để mở rộng an toàn cần bổ sung constraint/index và thiết kế quy tắc ingest để tránh dữ liệu bùng nổ.
+
 4) **Khía cạnh an toàn/cấu hình**
 - Thông tin kết nối Neo4j được cấu hình qua biến môi trường, giảm nguy cơ lộ mật khẩu.
 - API ingest sử dụng `MERGE` để giảm trùng dữ liệu và tránh “bùng nổ” node do nhập lặp.
+
+Phân tích thêm: cách cấu hình qua biến môi trường giúp tách bí mật khỏi source code; `MERGE` + quy ước định danh giúp giảm trùng lặp trong môi trường demo. Ở mức production, vẫn cần thêm cơ chế kiểm soát truy cập và giới hạn tốc độ (rate limiting) để bảo vệ Neo4j khỏi bị spam request.
 
 ### 6.5 Phương pháp đánh giá thực nghiệm (đề xuất trình bày trong báo cáo)
 
@@ -1670,6 +1763,16 @@ Gợi ý cách điền:
 - Số lượng node/relationship có thể lấy từ Neo4j Browser (các truy vấn `MATCH (n:Email) RETURN count(n)`, …) hoặc từ endpoint health/statistics nếu nhóm có dùng.
 - Thời gian phản hồi (ms) đo bằng cách gọi API nhiều lần và lấy trung bình (ví dụ dùng `curl` + đo thời gian), tránh lấy 1 lần đơn lẻ.
 
+Gợi ý đo thời gian phản hồi (minh hoạ):
+
+```bash
+# đo tổng thời gian (ms) cho 1 request
+curl -s -o /dev/null -w '%{time_total}\n' http://localhost:8080/api/graph/full
+curl -s -o /dev/null -w '%{time_total}\n' http://localhost:8080/api/graph/analyze
+```
+
+Để có số liệu ổn định hơn, có thể lặp N lần và lấy trung bình (ví dụ 10–20 lần), đồng thời đảm bảo dữ liệu đồ thị không thay đổi giữa các lần đo.
+
 ### 6.6 Chất lượng dữ liệu và rủi ro hiểu sai
 
 Trong thực tế, dữ liệu phishing có thể nhiễu:
@@ -1678,6 +1781,11 @@ Trong thực tế, dữ liệu phishing có thể nhiễu:
 - Email giả mạo header.
 
 Trong demo, nhóm chủ động “đơn giản hóa” dữ liệu để nhấn mạnh cấu trúc quan hệ. Khi trình bày, cần nêu rõ đây là giới hạn có chủ đích.
+
+Khuyến nghị khi diễn giải kết quả:
+- `UNKNOWN` không đồng nghĩa “an toàn”, mà là **thiếu ngữ cảnh** để kết luận (triad-gating).
+- Shared pattern chỉ là tín hiệu cấu trúc; trong thực tế cần kết hợp thêm thuộc tính (timestamp, domain reputation, SPF/DKIM/DMARC, ASN, geolocation, blacklist, v.v.).
+- Nên chuẩn hoá input (lowercase email, chuẩn hoá URL, validate IP) để tránh “một thực thể thành nhiều node” do sai định dạng.
 
 ### 6.7 Góc nhìn an toàn (liên hệ môn học DACS)
 
@@ -1690,6 +1798,12 @@ Mặc dù hệ thống là demo, vẫn có các điểm cần chú ý về an to
 2) **Validation input**
 - Email/URL/IP nên được validate ở mức cơ bản để tránh dữ liệu “bẩn” và giảm nguy cơ injection.
 - Trong đồ án, ingest dùng query parameter và bind parameter trong `Neo4jClient` giúp giảm rủi ro Cypher injection.
+
+Gợi ý bổ sung (định hướng): giới hạn độ dài input, chặn ký tự bất thường, và chuẩn hoá định dạng trước khi tạo `id` để tránh phân mảnh dữ liệu.
+
+3) **Kiểm soát truy cập API (định hướng)**
+- Trong bản demo, các endpoint chủ yếu phục vụ minh hoạ và chưa đặt nặng cơ chế xác thực/ủy quyền.
+- Khi triển khai thực tế, cần bổ sung authentication (API key/JWT), phân quyền (ai được ingest/analyze/xoá), và rate limiting để tránh lạm dụng.
 
 3) **Nguyên tắc kết luận thận trọng**
 - Triad-gating là một cơ chế giảm rủi ro “kết luận sai” khi thiếu ngữ cảnh.
