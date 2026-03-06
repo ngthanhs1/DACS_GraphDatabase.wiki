@@ -65,7 +65,6 @@
 - Bảng 4.1: Data Dictionary (thuộc tính node)
 - Bảng 4.2: Bảng chấm điểm Email
 - Bảng 4.3: Bảng endpoint API chính
-- Bảng 7.1: Kết quả thực nghiệm theo kịch bản
 
 ---
 
@@ -2026,6 +2025,18 @@ Mục tiêu của phần này là trình bày rõ **người dùng thao tác gì
 - Trên UI, bật/tắt filter theo loại node (Email/URL/IP) và theo verdict.
 - Mục tiêu thuyết trình: chỉ ra nhanh cụm **shared URL** (nhiều Email → 1 URL) và cụm **shared IP** (nhiều Email → 1 IP).
 
+Mô tả rõ cơ chế “tắt node / tắt mối quan hệ” (đúng theo hành vi lọc phổ biến của UI đồ thị):
+- Khi **tắt một nhóm node** (ví dụ tắt `IPAddress`, hoặc tắt verdict `SAFE`), UI sẽ **ẩn các node đó** khỏi màn hình.
+- Đồng thời, các **relationship (edge) có một đầu mút bị ẩn** cũng sẽ **tự động bị ẩn theo**. Cách làm này giúp không còn “cạnh treo” và đồ thị sau lọc vẫn nhất quán về mặt cấu trúc.
+- Nhờ đó, người thuyết trình có thể “giảm nhiễu” bằng cách tắt bớt node/edge không liên quan, tập trung vào các pattern cần minh họa.
+
+Ví dụ thao tác để demo nhanh (2–3 câu nói trên slide):
+- **Cô lập shared URL**: bật `Email` + `URL`, tắt `IPAddress` → đồ thị chỉ còn quan hệ Email–URL, dễ nhìn cụm “nhiều Email cùng trỏ 1 URL”.
+- **Cô lập shared IP**: bật `Email` + `IPAddress`, tắt `URL` → đồ thị chỉ còn quan hệ Email–IP, dễ nhìn cụm “nhiều Email cùng gửi từ 1 IP”.
+- **Chỉ xem node đáng nghi**: tắt `SAFE`, chỉ bật `SUSPICIOUS/FRAUD` (và có thể giữ `UNKNOWN` tuỳ mục tiêu trình bày) để khoanh vùng cụm rủi ro.
+
+Ghi chú: nếu nhóm muốn “tắt theo *loại relationship*” (CONTAINS_LINK / SENT_FROM / HOSTED_BY) như một chức năng riêng, có thể bổ sung thêm checkbox theo edge-type ở UI; tuy nhiên trong bản demo hiện tại có thể đạt hiệu ứng tương tự bằng cách tắt/bật **loại node** như các ví dụ trên.
+
 > Gợi ý chụp ảnh: giao diện đang lọc + nhìn rõ một cụm pattern (Hình 7.6).
 
 **Bước 4: Click node để xem chi tiết/giải thích**
@@ -2049,24 +2060,27 @@ curl -X POST http://localhost:8080/api/graph/layout/save \
   -d '[{"id":"Email:triad1@demo.local","x":120.5,"y":340.2}]'
 ```
 
-Kỳ vọng: response dạng `{"status":"ok","saved":1}`.
+Kỳ vọng:
+- Nếu `id` tồn tại trên graph và tọa độ hợp lệ: response dạng `{"status":"ok","saved":1}` (hoặc `saved` lớn hơn nếu gửi nhiều node).
+- Nếu body rỗng: `{"status":"no_input","saved":0,...}`.
+- Nếu body có nhưng thiếu `id/x/y` hợp lệ: `{"status":"no_valid_rows","saved":0,...}`.
+
+Gợi ý nhanh để lấy đúng `id` (để test chắc chắn): gọi `/api/graph/full`, lấy một `nodes[i].id` rồi dùng lại cho payload lưu layout.
 
 Ghi chú:
 - Mục đích của lưu layout là giúp demo ổn định (node không bị “nhảy” vị trí giữa các lần mở).
 - Layout chỉ là thuộc tính hiển thị, không ảnh hưởng logic chấm điểm.
 
-#### 7.6.4 Checklist ảnh UI cần chụp (để điền Bảng 7.1)
+#### 7.6.4 Checklist ảnh UI cần chụp
 
 - **Hình 7.1**: UI graph ngay sau ingest (chưa analyze hoặc trước khi refresh/analyze).
 - **Hình 7.3**: Trang `report.html` (có bảng/summary).
-- **Hình 7.6**: UI đang bật filter + mở panel chi tiết của một node (URL hoặc IP) để thấy lý do/pattern.
+- **Hình 7.6**: UI đang bật filter (tắt một nhóm node để edge tự ẩn) và nhìn rõ một cụm pattern; có thể mở panel 1 node (URL hoặc IP) nếu muốn minh họa chi tiết.
 - **Hình 7.7**: Kéo thả node → bấm lưu layout (hoặc gọi API lưu) → reload trang và bố cục được giữ.
 
 ### 7.7 Đánh giá kết quả
 
-- Xác minh node đủ triad được gán verdict.
-- Node thiếu triad giữ UNKNOWN.
-- Shared URL/IP làm tăng score theo rule.
+Phần này nhằm xác minh 3 điểm chính của hệ thống demo: (i) dữ liệu ingest đúng mô hình, (ii) triad-gating hoạt động đúng, và (iii) rule shared URL/shared IP tạo ra thay đổi quan sát được trên UI/report.
 
 Đánh giá theo từng tiêu chí:
 
@@ -2074,31 +2088,39 @@ Ghi chú:
 - `MERGE` đảm bảo không tạo trùng node khi ingest lặp.
 - Relationship đúng hướng và đúng type.
 
+Cách kiểm tra nhanh:
+- Trên Neo4j Browser, chạy `MATCH (n) RETURN count(n)` trước và sau khi gọi ingest lặp để đảm bảo số node không tăng bất thường.
+- Dùng `MATCH` theo từng relationship type để xác nhận hướng cạnh (Email→URL, Email→IP, URL→IP).
+
 2) **Đúng triad-gating**
 - Email thiếu một trong hai cạnh `CONTAINS_LINK` hoặc `SENT_FROM` hoặc thiếu cạnh `HOSTED_BY` giữa URL–IP → `hasTriad=false`.
+
+Cách quan sát:
+- Sau khi chạy `/api/graph/analyze`, đối chiếu các Email nhập thiếu trường (KS4) phải có `hasTriad=false` và `verdict=UNKNOWN`.
+- Trên UI, các node thiếu triad thường giữ màu/nhãn `UNKNOWN` để thể hiện “thiếu ngữ cảnh”, không phải “an toàn”.
 
 3) **Đúng rule shared**
 - Khi nhiều Email cùng trỏ một URL hoặc cùng gửi từ một IP, điểm của các thực thể liên quan tăng theo rule.
 
+Cách kiểm tra nhanh:
+- Tạo 2–3 Email trỏ cùng một URL (KS2) rồi chạy analyze, quan sát cụm Email–URL xuất hiện rõ hơn khi bật filter.
+- Tạo 2–3 Email gửi từ cùng một IP (KS3) rồi chạy analyze, quan sát cụm Email–IP.
+
 4) **Tính giải thích được**
 - Có thể truy ngược bằng Cypher: “Email này liên quan URL nào, IP nào, và dùng chung với bao nhiêu Email khác”.
+
+Gợi ý Cypher ngắn (minh hoạ):
+
+```cypher
+MATCH (e:Email {value:"camp1@demo.local"})-[:CONTAINS_LINK]->(u:URL)
+OPTIONAL MATCH (u)<-[:CONTAINS_LINK]-(e2:Email)
+RETURN e.value AS email, u.value AS url, count(DISTINCT e2) AS sharedByEmails;
+```
 
 Gợi ý cách thuyết trình dựa trên thực nghiệm:
 - Cho xem một Email đủ triad và một Email thiếu triad để giải thích triad-gating.
 - Tạo 2–3 Email cùng URL để minh họa shared URL (campaign) và thấy điểm tăng.
 - Tạo 2–3 Email cùng IP để minh họa shared IP (hạ tầng gửi).
-
-### 7.8 Bảng kết quả thực nghiệm theo kịch bản (mẫu điền)
-
-> Bảng 7.1 (điền trong Word): Nhóm có thể copy bảng dưới sang Word và điền cột “Quan sát thực tế”.
-
-| Mã kịch bản | Mô tả | API thực hiện | Kỳ vọng | Quan sát thực tế | Minh chứng (Hình) |
-|---|---|---|---|---|---|
-| KS1 | Triad tối thiểu | `GET /api/graph/link` | Tạo 3 node + 3 cạnh tạo tam giác | ... | Hình 7.5 |
-| KS2 | Shared URL | `GET /api/graph/link` | 2–3 Email cùng 1 URL, score tăng | ... | Hình 7.4 |
-| KS3 | Shared IP | `GET /api/graph/link` | 2–3 Email cùng 1 IP, score tăng | ... | Hình 7.4 |
-| KS4 | Thiếu triad | `GET /api/graph/link-partial` | `UNKNOWN`, `score=0` | ... | Hình 7.2 |
-| KS5 | Lưu layout | `POST /api/graph/layout/save` | Lưu vị trí node, reload vẫn giữ | ... | Hình 7.7 |
 
 ### 7.9 Quy trình ghi nhận và tái lập (reproducibility)
 
@@ -2106,15 +2128,20 @@ Gợi ý cách thuyết trình dựa trên thực nghiệm:
 
 1) Reset dữ liệu demo (xem Chương 5).
 2) Chạy lần lượt KS1 → KS4.
-3) Gọi `/api/graph/full` lưu JSON (làm phụ lục nếu cần).
-4) Chạy `/api/graph/analyze` và lưu JSON kết quả.
-5) Chụp screenshot UI và Neo4j Browser theo danh mục hình.
+3) Ghi lại cấu hình môi trường: phiên bản Java (`java -version`) và cấu hình kết nối Neo4j (chỉ ghi `NEO4J_URI`, không ghi mật khẩu vào báo cáo).
+4) Gọi `/api/graph/full` lưu JSON (làm phụ lục nếu cần) để chứng minh cấu trúc node/link.
+5) Chạy `/api/graph/analyze` và lưu JSON kết quả để đối chiếu triad-gating + verdict.
+6) Chụp screenshot UI và Neo4j Browser theo danh mục hình (Hình 7.1/7.3/7.5/7.6/7.7).
 
 ### 7.10 Lỗi thường gặp khi chạy demo (và cách xử lý)
 
 1) **Kết nối Neo4j thất bại**
 - Dấu hiệu: `/api/graph/health` trả lỗi hoặc status không connected.
 - Cách xử lý: kiểm tra `NEO4J_URI/USERNAME/PASSWORD/DATABASE`, kiểm tra Neo4j đang chạy.
+
+Gợi ý khoanh vùng:
+- Nếu backend không chạy: kiểm tra `server.port` và log “Started ...”.
+- Nếu backend chạy nhưng Neo4j lỗi: kiểm tra firewall/whitelist (nếu dùng Aura) và đúng scheme (`neo4j://` hoặc `neo4j+s://`).
 
 2) **Gradle/Maven lỗi phiên bản Java**
 - Dấu hiệu: build fail yêu cầu Java 17.
@@ -2124,9 +2151,16 @@ Gợi ý cách thuyết trình dựa trên thực nghiệm:
 - Dấu hiệu: UI trống hoặc thiếu node.
 - Cách xử lý: gọi `/api/graph/full` để xác nhận backend có dữ liệu; nếu có thì kiểm tra console log của browser.
 
+Gợi ý:
+- Nếu `/api/graph/full` trả về `nodes=[]`, có thể bạn chưa ingest dữ liệu.
+- Nếu `/api/graph/full` có dữ liệu nhưng UI không vẽ, kiểm tra lỗi JS/CORS trong DevTools.
+
 4) **Email/URL/IP không được kết luận (UNKNOWN) dù mong đợi**
 - Dấu hiệu: `hasTriad=false`.
 - Cách xử lý: kiểm tra đã tạo đủ 3 cạnh để thành triad (Email–URL, Email–IP, URL–IP).
+
+Gợi ý:
+- Nếu bạn ingest bằng `link-partial`, cần gọi bổ sung phần còn thiếu để khép triad, sau đó chạy lại analyze.
 
 ---
 
@@ -2135,15 +2169,18 @@ Gợi ý cách thuyết trình dựa trên thực nghiệm:
 ### Những kết quả đạt được
 - Tìm hiểu lý thuyết Graph DB và Neo4j/Cypher.
 - Xây dựng mô hình Email–URL–IP và ingest dữ liệu bằng `MERGE`.
-- Minh họa phân tích rủi ro rule-based và trực quan hóa bằng D3.
+- Minh họa phân tích rủi ro theo luật (rule-based) có cơ chế triad-gating (`UNKNOWN` khi thiếu ngữ cảnh) và trực quan hóa bằng D3.
+- Hoàn thiện các thao tác demo trên UI: lọc theo loại node/verdict để khoanh vùng pattern và lưu layout để ổn định bố cục khi trình bày.
 
 ### Ý nghĩa của Graph Database trong bài toán
 - Phù hợp cho truy vấn theo pattern và truy vết multi-hop.
 
+Trong bối cảnh bài toán minh hoạ phishing/fraud, giá trị chính đến từ khả năng biểu diễn và truy vấn trực tiếp các cấu trúc như shared URL/shared IP/triad, giúp kết quả có thể giải thích bằng liên kết trên đồ thị (thay vì chỉ là một nhãn dự đoán).
+
 ### Hướng phát triển
 - Bổ sung node/relationship (Domain, ASN, User/Recipient...).
 - Bổ sung thuật toán cộng đồng (community detection), centrality.
-- Hoàn thiện validation và kiểm thử API.
+- Hoàn thiện validation dữ liệu đầu vào, kiểm thử API và bổ sung cơ chế kiểm soát truy cập (authentication/authorization) nếu triển khai ngoài phạm vi demo.
 
 ---
 
