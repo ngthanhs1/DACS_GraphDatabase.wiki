@@ -99,15 +99,18 @@ Bảng dưới đây là gợi ý phân chia theo “mảng chính – mảng ph
 
 | Hạng mục | Thành viên 1 (Backend/API) | Thành viên 2 (Neo4j/Thuật toán) | Thành viên 3 (UI/Report/Tài liệu) | Sản phẩm bàn giao |
 |---|---|---|---|---|
-| Khảo sát lý thuyết, tổng quan đồ án | Phối hợp | Phối hợp | Chính | Chương 1 + phần mở đầu/mục tiêu/phạm vi |
-| Mô hình dữ liệu đồ thị Email–URL–IP | Phối hợp | Chính | Phối hợp | Data Dictionary, sơ đồ mô hình, quy ước `id`, constraint/index (nếu có) |
-| Thiết kế & hiện thực ingest dữ liệu | Chính | Phối hợp | Phối hợp | API ingest (`/api/graph/link`, `/api/graph/link-partial`), truy vấn `MERGE`, kịch bản demo KS1–KS4 |
-| Thiết kế & hiện thực phân tích rủi ro | Phối hợp | Chính | Phối hợp | Rule-based + triad-gating, endpoint `/api/graph/analyze` và nhóm `/api/graph/analysis/*` |
-| Thiết kế kiến trúc 3 tầng & tài liệu hóa API | Chính | Phối hợp | Phối hợp | Sơ đồ kiến trúc, bảng endpoint, mô tả luồng (sequence/activity/DFD) |
-| Giao diện trực quan hóa D3 (filter/tooltip/panel) | Phối hợp | Phối hợp | Chính | Trang `index.html`/JS: force-layout, filter theo loại/verdict, xem chi tiết node |
-| Trang report + export/in ấn | Phối hợp | Phối hợp | Chính | `report.html`/JS: KPI tổng quan, bảng pattern, in PDF/xuất CSV |
-| Lưu layout (ổn định bố cục khi demo) | Chính | Phối hợp | Chính | API `/api/graph/layout/save` + UI kéo thả & lưu vị trí |
-| Chuẩn bị demo, checklist ảnh và viết Chương 7 | Phối hợp | Phối hợp | Chính | Kịch bản demo, checklist ảnh, hướng dẫn chạy/khắc phục lỗi |
+| 1) Khảo sát đề tài & tài liệu nền | Phối hợp | Phối hợp | Chính | Tóm tắt lý thuyết, động cơ chọn Graph DB, mục tiêu/phạm vi |
+| 2) Thiết kế kiến trúc 3 tầng | Chính | Phối hợp | Phối hợp | Sơ đồ kiến trúc tổng thể, mô tả vai trò Frontend/Backend/Neo4j |
+| 3) Thiết kế mô hình dữ liệu Email–URL–IP | Phối hợp | Chính | Phối hợp | Sơ đồ mô hình, Data Dictionary, quy ước định danh id |
+| 4) Thiết kế API hợp đồng dữ liệu (request/response) | Chính | Phối hợp | Phối hợp | Danh sách endpoint, tham số, payload JSON mẫu |
+| 5) Hiện thực ingest đầy đủ (triad) | Chính | Phối hợp | Phối hợp | Endpoint link đủ 3 trường, truy vấn MERGE + tạo 3 relationship |
+| 6) Hiện thực ingest từng phần (orphan/partial) | Chính | Phối hợp | Phối hợp | Endpoint link-partial, tạo node/cạnh theo cặp để minh hoạ UNKNOWN |
+| 7) Thuật toán phân tích tổng quan (rule-based + triad-gating) | Phối hợp | Chính | Phối hợp | Endpoint analyze, cập nhật riskScore/verdict, mô tả triad-gating |
+| 8) Nhóm API phân tích chi tiết (analysis/*) | Phối hợp | Chính | Phối hợp | Thống kê theo Email/URL/IP, chỉ báo (indicators) phục vụ report |
+| 9) UI đồ thị D3 (render/zoom/pan/tooltip/panel) | Phối hợp | Phối hợp | Chính | Trang graph tương tác: force layout, xem chi tiết node |
+| 10) UI filter & thao tác demo (tắt node kéo theo ẩn edge) | Phối hợp | Phối hợp | Chính | Bộ lọc theo type/verdict, kịch bản chụp hình khoanh vùng pattern |
+| 11) Trang report + export/in ấn | Phối hợp | Phối hợp | Chính | Trang report: KPI, bảng tổng hợp pattern, xuất CSV/in PDF |
+| 12) Viết báo cáo & chuẩn bị nộp | Chính | Chính | Chính | Chỉnh sửa Chương 1–7, chuẩn hoá hình/bảng, phụ lục, rà lỗi & thống nhất thuật ngữ |
 
 ---
 
@@ -2234,7 +2237,8 @@ Trong bối cảnh bài toán minh hoạ phishing/fraud, giá trị chính đế
 ### Phụ lục A: Danh sách API chính (tóm tắt)
 
 - `GET /api/graph/health`
-- `GET|POST /api/graph/link`
+- `GET /api/graph/link`
+- `POST /api/graph/link`
 - `GET /api/graph/link-partial`
 - `GET /api/graph/analyze`
 - `GET /api/graph/analysis/email-risk`
@@ -2279,6 +2283,7 @@ Mục tiêu: tạo dữ liệu để demo/chụp ảnh theo đúng các kịch b
 - **KS4**: 01 tình huống thiếu triad (để minh họa `UNKNOWN`)
 
 > Ghi chú: dùng `--data-urlencode` để tránh lỗi ký tự đặc biệt trong URL.
+> Các lệnh seed bên dưới đang dùng `curl -G` nên sẽ gọi **GET** `/api/graph/link` (tiện cho demo nhanh bằng query string).
 
 **A) Seed dữ liệu**
 
