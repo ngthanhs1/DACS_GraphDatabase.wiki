@@ -70,9 +70,9 @@
 
 ## LỜI MỞ ĐẦU
 
-Trong thời đại số hóa, dữ liệu ngày càng có tính **liên kết** (relationship) cao: hành vi người dùng, tương tác hệ thống, luồng truy cập, chuỗi sự kiện… thường tạo thành một mạng lưới quan hệ phức tạp. Với các hệ quản trị cơ sở dữ liệu quan hệ (RDBMS), việc truy vấn theo quan hệ nhiều bước (multi-hop) thường phải dựa vào nhiều phép nối (JOIN) và bảng trung gian, khiến câu truy vấn dài, khó bảo trì, đồng thời chi phí xử lý có thể tăng mạnh khi số bước liên kết tăng.
+Trong bối cảnh chuyển đổi số, dữ liệu ngày càng mang tính **liên kết** (relationship) cao: hành vi người dùng, tương tác hệ thống, luồng truy cập và chuỗi sự kiện thường tạo thành một mạng lưới quan hệ phức tạp. Với các hệ quản trị cơ sở dữ liệu quan hệ (RDBMS), việc khai thác các mối liên hệ nhiều bước (multi-hop) thường phải dựa vào nhiều phép nối (JOIN) và bảng trung gian; điều này khiến truy vấn dài, khó bảo trì, và chi phí xử lý có xu hướng tăng mạnh khi số bước liên kết tăng.
 
-Nhận thấy đặc thù của các bài toán như phát hiện gian lận/phishing là “quan hệ là trung tâm”, nhóm chúng em lựa chọn tiếp cận bằng **cơ sở dữ liệu đồ thị (Graph Database)**. Trong đồ án này, nhóm xây dựng một hệ thống minh họa dựa trên Neo4j, mô hình hóa chuỗi liên kết **Email – URL – IPAddress**, và triển khai một pipeline demo end-to-end. Trên nền đồ thị đó, hệ thống thực hiện:
+Đối với bài toán minh hoạ gian lận/phishing, tín hiệu quan trọng thường nằm ở **cấu trúc quan hệ** (ví dụ nhiều Email dùng chung URL/IP, hoặc lặp lại theo chiến dịch) hơn là ở một thuộc tính đơn lẻ. Vì vậy, nhóm chúng em lựa chọn tiếp cận bằng **cơ sở dữ liệu đồ thị (Graph Database)**. Trong đồ án này, nhóm xây dựng một hệ thống minh hoạ dựa trên Neo4j, mô hình hoá chuỗi liên kết **Email – URL – IPAddress**, và triển khai một pipeline demo end-to-end. Trên nền đồ thị đó, hệ thống thực hiện:
 - Ingest dữ liệu (tạo node/relationship) theo các kịch bản demo.
 - Phân tích rủi ro theo luật (rule-based) để gán điểm `riskScore` và nhãn `verdict`.
 - Trực quan hóa đồ thị bằng D3.js để người dùng quan sát, lọc và xem chi tiết.
@@ -92,6 +92,22 @@ Phạm vi và giả định:
 - Trong báo cáo, cần phân biệt: `riskScore` **lưu trên node** (được cập nhật bởi `/api/graph/analyze`, thang 0–100) và `riskScore` **trong nhóm `/api/graph/analysis/*`** (điểm thống kê theo số liên kết, phục vụ giải thích/diễn giải).
 
 Bố cục báo cáo gồm 7 chương theo yêu cầu: (1) Cơ sở lý thuyết, (2) Phân tích bài toán minh họa, (3) Phân tích hệ thống, (4) Thiết kế hệ thống, (5) Xây dựng và cài đặt, (6) Phân tích và đánh giá, (7) Thực nghiệm hệ thống. Phần kết luận tổng hợp kết quả đạt được và hướng phát triển.
+
+### Phân chia công việc (nhóm 3 người)
+
+Bảng dưới đây là gợi ý phân chia theo “mảng chính – mảng phối hợp” dựa trên các nội dung thiết kế/triển khai đã trình bày trong báo cáo. Nhóm có thể thay `Thành viên 1/2/3` bằng họ tên thật.
+
+| Hạng mục | Thành viên 1 (Backend/API) | Thành viên 2 (Neo4j/Thuật toán) | Thành viên 3 (UI/Report/Tài liệu) | Sản phẩm bàn giao |
+|---|---|---|---|---|
+| Khảo sát lý thuyết, tổng quan đồ án | Phối hợp | Phối hợp | Chính | Chương 1 + phần mở đầu/mục tiêu/phạm vi |
+| Mô hình dữ liệu đồ thị Email–URL–IP | Phối hợp | Chính | Phối hợp | Data Dictionary, sơ đồ mô hình, quy ước `id`, constraint/index (nếu có) |
+| Thiết kế & hiện thực ingest dữ liệu | Chính | Phối hợp | Phối hợp | API ingest (`/api/graph/link`, `/api/graph/link-partial`), truy vấn `MERGE`, kịch bản demo KS1–KS4 |
+| Thiết kế & hiện thực phân tích rủi ro | Phối hợp | Chính | Phối hợp | Rule-based + triad-gating, endpoint `/api/graph/analyze` và nhóm `/api/graph/analysis/*` |
+| Thiết kế kiến trúc 3 tầng & tài liệu hóa API | Chính | Phối hợp | Phối hợp | Sơ đồ kiến trúc, bảng endpoint, mô tả luồng (sequence/activity/DFD) |
+| Giao diện trực quan hóa D3 (filter/tooltip/panel) | Phối hợp | Phối hợp | Chính | Trang `index.html`/JS: force-layout, filter theo loại/verdict, xem chi tiết node |
+| Trang report + export/in ấn | Phối hợp | Phối hợp | Chính | `report.html`/JS: KPI tổng quan, bảng pattern, in PDF/xuất CSV |
+| Lưu layout (ổn định bố cục khi demo) | Chính | Phối hợp | Chính | API `/api/graph/layout/save` + UI kéo thả & lưu vị trí |
+| Chuẩn bị demo, checklist ảnh và viết Chương 7 | Phối hợp | Phối hợp | Chính | Kịch bản demo, checklist ảnh, hướng dẫn chạy/khắc phục lỗi |
 
 ---
 
@@ -2186,7 +2202,6 @@ Trong bối cảnh bài toán minh hoạ phishing/fraud, giá trị chính đế
 
 ## TÀI LIỆU THAM KHẢO
 
-> Danh mục dưới đây theo dạng IEEE (bạn có thể chỉnh lại cho đúng yêu cầu trường).
 
 [1] Neo4j Documentation, “Neo4j Cypher Manual,” truy cập 2026. [Online]. Available: https://neo4j.com/docs/
 
